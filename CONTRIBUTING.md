@@ -28,11 +28,24 @@ npm run lint          # static checks (syntax, ids, ARIA refs, debug leftovers, 
 npm test              # all offline browser suites
 npm run test:ocr      # include the OCR suite (needs network for jsDelivr)
 npm run test:one ia   # run one suite by filename fragment
+npm run screenshots   # regenerate docs/screenshots/ from sample data + a fixed clock
+npm run release       # rebuild release/ (single HTML + zip + SHA256SUMS.txt)
 ```
 
 No `npm install` is needed. `tests/harness.mjs` finds and starts a headless browser
 for you; set `BROWSER_PATH` to point at a specific binary, or `CDP_ENDPOINT` to reuse a
 running DevTools endpoint (default `http://127.0.0.1:9334`).
+
+## Releasing
+
+1. Bump `version` in `package.json`, `APP_VERSION` in `index.html` and the top section of
+   `CHANGELOG.md` together (`npm run lint` fails if they disagree).
+2. `npm run screenshots` if the UI changed; `npm run release` to rebuild `release/`.
+3. Commit, then `git tag -a vX.Y.Z -m "Exam Schedule vX.Y.Z"` and push the tag. The
+   `Release` workflow rebuilds the artifacts on a clean machine, checks that the tag
+   matches `package.json`, and creates the GitHub Release with `SHA256SUMS.txt`.
+4. Pushing `main` also deploys `index.html` to GitHub Pages via `pages.yml` (enable
+   Pages → Source: GitHub Actions once in the repository settings).
 
 ### Where things live inside `index.html`
 

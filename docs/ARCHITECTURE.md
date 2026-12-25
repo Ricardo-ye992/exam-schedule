@@ -157,3 +157,23 @@ Keys keep the historical `final-exam-schedule-*` prefix so existing users do not
 (provided by `tests/harness.mjs`), drives the real page and prints `PASS/FAIL` lines plus a
 `SUMMARY: n/m passed` line. `tests/run-all.mjs` runs them all; `npm run lint` runs the static
 checks. See `CONTRIBUTING.md`.
+
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `index.html` | The whole application: inline CSS + JS, sample data, `APP_VERSION` |
+| `scripts/lint.mjs` | Zero-dependency static gate: script syntax, unique ids, ARIA references, no debug leftovers, SPDX + version consistency |
+| `scripts/make-screenshots.mjs` | Rebuilds `docs/screenshots/*.png` from sample data with a frozen clock (`Emulation.setTimezoneOverride` + a `Date` shim) |
+| `scripts/make-release.mjs` | Writes `release/exam-schedule-v<version>.html`, a reproducible `.zip` (own zip writer + `node:zlib`) and `SHA256SUMS.txt`; refuses to run when `APP_VERSION`, `package.json` and `CHANGELOG.md` disagree |
+| `scripts/gen-ocr-fixtures.mjs` | Draws the four OCR fixture images in `tests/fixtures/` with a headless canvas |
+| `tests/harness.mjs` | Resolves paths, seeds `tests/out`, locates/starts a headless Chromium, exposes the DevTools endpoint |
+| `tests/run-all.mjs` | Runs every suite (OCR is opt-in via `--ocr`), aggregates `SUMMARY` lines, exits non-zero on failure |
+| `.github/workflows/ci.yml` | Lint + offline suites on push/PR; uploads `tests/out` on failure |
+| `.github/workflows/pages.yml` | Lint, then publish `index.html` to GitHub Pages from `main` |
+| `.github/workflows/release.yml` | On `v*.*.*` tags: lint, rebuild release artifacts, verify tag == `package.json`, create the GitHub Release |
+
+The release zip is deterministic: entries are written in a fixed order with a fixed timestamp
+(the release date from `CHANGELOG.md`) and fixed deflate level, so rebuilding the same commit
+yields the same SHA-256.
+
