@@ -67,7 +67,32 @@ const chg = fs.existsSync(path.join(ROOT, 'CHANGELOG.md')) ? fs.readFileSync(pat
 if (chg && !chg.includes('## [' + pkg.version + ']')) fail(`CHANGELOG.md has no section for ${pkg.version}`);
 if (!fs.existsSync(path.join(ROOT, 'LICENSE'))) fail('LICENSE missing');
 
-// 7) soft checks
+// 7) committed release/ artifacts must match the current index.html (when present)
+const relDir = path.join(ROOT, 'release');
+const relHtml = path.join(relDir, `exam-schedule-v${pkg.version}.html`);
+const relSums = path.join(relDir, 'SHA256SUMS.txt');
+if (fs.existsSync(relDir) && fs.readdirSync(relDir).length) {
+  if (!fs.existsSync(relHtml)) fail(`release/exam-schedule-v${pkg.version}.html is missing (run: npm run release)`);
+  else if (!fs.readFileSync(relHtml).equals(Buffer.from(html, 'utf8'))) fail('release/ html differs from index.html (run: npm run release)');
+  if (!fs.existsSync(relSums)) fail('release/SHA256SUMS.txt is missing (run: npm run release)');
+  else {
+    const crypto = await import('node:crypto');
+    const sums = fs.readFileSync(relSums, 'utf8').trim().split(/\r?\n/);
+    const hashes = {};
+    for (const line of sums) {
+      const m = line.match(/^([0-9a-f]{64})\s+\*?(.+)$/);
+      if (m) hashes[m[2].trim()] = m[1];
+    }
+    for (const name of fs.readdirSync(relDir)) {
+      if (name === 'SHA256SUMS.txt') continue;
+      const buf = fs.readFileSync(path.join(relDir, name));
+      const digest = crypto.createHash('sha256').update(buf).digest('hex');
+      if (hashes[name] !== digest) fail(`release/${name} does not match SHA256SUMS.txt (run: npm run release)`);
+    }
+  }
+}
+
+// 8) soft checks
 if (html.includes('cdn.jsdelivr.net') && !fs.existsSync(path.join(ROOT, 'THIRD-PARTY-NOTICES.md'))) fail('THIRD-PARTY-NOTICES.md missing for the OCR CDN assets');
 if (/[\u4e00-\u9fff]/.test(html) && !/<html[^>]+lang="zh-CN"/.test(html)) fail('lang attribute should be zh-CN');
 const size = Buffer.byteLength(html, 'utf8');

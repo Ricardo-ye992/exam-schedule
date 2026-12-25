@@ -163,7 +163,7 @@ checks. See `CONTRIBUTING.md`.
 | Path | Purpose |
 | --- | --- |
 | `index.html` | The whole application: inline CSS + JS, sample data, `APP_VERSION` |
-| `scripts/lint.mjs` | Zero-dependency static gate: script syntax, unique ids, ARIA references, no debug leftovers, SPDX + version consistency |
+| `scripts/lint.mjs` | Zero-dependency static gate: script syntax, unique ids, ARIA references, no debug leftovers, SPDX + version consistency, and release/ freshness (committed html + SHA256SUMS match `index.html`) |
 | `scripts/make-screenshots.mjs` | Rebuilds `docs/screenshots/*.png` from sample data with a frozen clock (`Emulation.setTimezoneOverride` + a `Date` shim) |
 | `scripts/make-release.mjs` | Writes `release/exam-schedule-v<version>.html`, a reproducible `.zip` (own zip writer + `node:zlib`) and `SHA256SUMS.txt`; refuses to run when `APP_VERSION`, `package.json` and `CHANGELOG.md` disagree |
 | `scripts/gen-ocr-fixtures.mjs` | Draws the four OCR fixture images in `tests/fixtures/` with a headless canvas |

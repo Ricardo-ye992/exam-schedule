@@ -149,7 +149,7 @@ npx serve .
 需要 Node.js ≥ 22，以及任意基于 Chromium 的浏览器（Edge / Chrome）。无需 `npm install`。
 
 ```bash
-npm run lint          # 静态检查：脚本语法、id 唯一、ARIA 引用、无调试残留、版本一致
+npm run lint          # 静态检查：脚本语法、id 唯一、ARIA 引用、无调试残留、版本一致、发布件未过期
 npm test              # 跑全部离线浏览器测试（不含 OCR）
 npm run test:ocr      # 额外跑 OCR 测试（需要联网加载模型）
 npm run test:one ia   # 只跑文件名包含 ia 的套件

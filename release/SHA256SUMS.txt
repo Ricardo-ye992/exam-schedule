@@ -1,2 +1,2 @@
 f3386b18f98a104a90829dac83bde350ff0688cfd50dc4c22ff8353a0df7392d  exam-schedule-v1.0.0.html
-16d83ab5bda4169a5e70b0cbf2d5049aa6365300e5a5c629996aec592e2d3467  exam-schedule-v1.0.0.zip
+956a45e66e4f3bb1eb77a011befc16fe794dfe72031f3ebfdcc7eb2bb7ca26df  exam-schedule-v1.0.0.zip
