@@ -20,15 +20,36 @@ jobs:
       - name: Lint (syntax, ids, ARIA refs, SPDX, version)
         run: node scripts/lint.mjs
 
-      - name: Install Chromium for the browser tests
+      - name: Check release checksums
+        run: cd release && sha256sum -c SHA256SUMS.txt
+
+      - name: Locate a Chromium-based browser
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq chromium-browser || sudo apt-get install -y -qq chromium
+          for bin in google-chrome google-chrome-stable chromium chromium-browser; do
+            if command -v "$bin" >/dev/null 2>&1; then
+              echo "BROWSER_PATH=$(command -v "$bin")" >> "$GITHUB_ENV"
+              break
+            fi
+          done
+          if [ -z "${BROWSER_PATH:-}" ]; then
+            # ubuntu-latest images normally ship Google Chrome; fall back to apt
+            sudo apt-get update -qq || true
+            sudo apt-get install -y -qq chromium-browser || sudo apt-get install -y -qq chromium || true
+            for bin in chromium-browser chromium; do
+              if command -v "$bin" >/dev/null 2>&1; then
+                echo "BROWSER_PATH=$(command -v "$bin")" >> "$GITHUB_ENV"
+                break
+              fi
+            done
+          fi
+          if [ -z "${BROWSER_PATH:-}" ]; then
+            echo "No Chromium-based browser found on this runner." >&2
+            exit 1
+          fi
+          echo "Using browser: $BROWSER_PATH"
 
       - name: Run browser test suites (offline)
-        run: |
-          export BROWSER_PATH="$(which chromium-browser || which chromium)"
-          node tests/run-all.mjs
+        run: node tests/run-all.mjs
 
       - name: Upload test output on failure
         if: failure()

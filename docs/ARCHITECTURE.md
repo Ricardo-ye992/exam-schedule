@@ -174,6 +174,6 @@ checks. See `CONTRIBUTING.md`.
 | `.github/workflows/release.yml` | On `v*.*.*` tags: lint, rebuild release artifacts, verify tag == `package.json`, create the GitHub Release |
 
 The release zip is deterministic: entries are written in a fixed order with a fixed timestamp
-(the release date from `CHANGELOG.md`) and fixed deflate level, so rebuilding the same commit
-yields the same SHA-256.
+(the release date from `CHANGELOG.md`) and fixed deflate level, so rebuilding the same sources
+with the same Node/zlib release yields the same SHA-256.
 

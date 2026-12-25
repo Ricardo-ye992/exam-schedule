@@ -170,7 +170,7 @@ npm run release       # 生成 release/ 下的单文件、zip 与 SHA256SUMS.txt
 | `release/SHA256SUMS.txt` | 上述两个文件的 SHA-256，可 `sha256sum -c SHA256SUMS.txt` 校验 |
 
 - 发布脚本会先校验 `index.html` 的 SPDX 头、`APP_VERSION` 与 `CHANGELOG.md` 版本一致，不一致直接失败；
-- zip 的文件顺序、时间戳（取 CHANGELOG 里的发布日期）与压缩参数固定，同一提交重复构建得到相同哈希；
+- zip 的文件顺序、时间戳（取 CHANGELOG 里的发布日期）与压缩参数固定：同一源码、同一 Node 版本下重复构建，哈希一致；
 - 推送 `v*.*.*` 标签时，[`release.yml`](.github/workflows/release.yml) 会自动重建这些产物并创建 GitHub Release；`main` 分支推送时 [`pages.yml`](.github/workflows/pages.yml) 会把 `index.html` 部署到 GitHub Pages。
 
 更多见 [`CONTRIBUTING.md`](CONTRIBUTING.md) 与 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。

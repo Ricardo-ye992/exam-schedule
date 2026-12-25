@@ -6,8 +6,8 @@
 //   node scripts/make-release.mjs
 //
 // The zip is byte-reproducible: file order, mtimes (release date from CHANGELOG)
-// and compression settings are fixed, so rebuilding the same commit yields the
-// same SHA-256.
+// and compression settings are fixed. The same sources + the same Node/zlib
+// release yield the same SHA-256; different zlib versions may differ slightly.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
