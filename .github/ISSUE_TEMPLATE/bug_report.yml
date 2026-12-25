@@ -1,0 +1,47 @@
+name: Bug report
+description: Something behaves differently from what you expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Please redact real data**: replace course names, rooms, student numbers and names with sample values (示例课程甲 / 示例楼 101), and don't paste screenshots of real exam notices.
+  - type: input
+    id: version
+    attributes:
+      label: Exam Schedule version
+      description: Shown at the bottom of the 「数据与工具」 panel (e.g. v1.0.0)
+      placeholder: v1.0.0
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      placeholder: Edge 159 / Windows 11, Safari 18 / iOS 18, …
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open index.html
+        2. Add an exam with …
+        3. Click …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual
+      placeholder: Expected … but saw …
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Extra context (console errors, redacted backup JSON, screenshot)
+      description: Optional. Remove any real personal data first.
+    validations:
+      required: false

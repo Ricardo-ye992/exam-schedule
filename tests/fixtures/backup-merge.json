@@ -1,0 +1,41 @@
+{
+  "app": "final-exam-schedule",
+  "version": 2,
+  "exportedAt": "2026-12-25T05:00:00.000Z",
+  "exams": [
+    {
+      "id": "dup-fin",
+      "course": "示例课程乙",
+      "datetime": "2027-01-07T19:00",
+      "endTime": "21:00",
+      "location": "示例楼 202",
+      "type": "闭卷",
+      "status": "completed",
+      "manual": true,
+      "locked": false
+    },
+    {
+      "id": "imp-a",
+      "course": "导入课程A",
+      "datetime": "2027-02-01T09:00",
+      "endTime": "11:00",
+      "location": "导入楼 101",
+      "type": "汇报"
+    },
+    {
+      "id": "bad-1",
+      "course": "",
+      "datetime": "2027-02-02T09:00",
+      "location": "x",
+      "type": "闭卷"
+    },
+    {
+      "id": "sample-b",
+      "course": "导入课程B",
+      "datetime": "2027-02-03T14:00",
+      "endTime": "16:00",
+      "location": "导入楼 202",
+      "type": "开卷"
+    }
+  ]
+}

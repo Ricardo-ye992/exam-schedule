@@ -1,0 +1,28 @@
+{
+  "app": "final-exam-schedule",
+  "version": 2,
+  "exams": [
+    {
+      "id": "ov-1",
+      "course": "覆盖课程一",
+      "datetime": "2026-01-01T09:00",
+      "endTime": "10:00",
+      "location": "旧楼 101",
+      "type": "闭卷",
+      "status": "completed",
+      "locked": true,
+      "manual": false
+    },
+    {
+      "id": "ov-2",
+      "course": "覆盖课程二",
+      "datetime": "2028-05-05T14:00",
+      "endTime": "16:00",
+      "location": "新楼 202",
+      "type": "开卷",
+      "status": "pending",
+      "locked": false,
+      "manual": false
+    }
+  ]
+}

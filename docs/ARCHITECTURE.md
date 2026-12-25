@@ -1,0 +1,159 @@
+# Architecture
+
+Exam Schedule is **one HTML file** (`index.html`) with one inline `<style>` and one inline
+`<script>` (IIFE, `'use strict'`). No bundler, no framework, no runtime dependency.
+Everything below refers to sections inside that script (search for the
+`/* ---------------- Section ---------------- */` banners).
+
+## Data flow
+
+```
+localStorage ──loadExams()──▶ state.exams
+                                 │  (single source of truth)
+      user edits / imports / OCR │
+                                 ▼
+          mutate ──persistExams()──▶ sortExams() + syncAutoCompletion(false) + saveExams()
+                                 │
+                                 ▼
+                           renderAll()
+     ┌────────────┬──────────────┼───────────────┬──────────────┐
+  renderList   renderSummary   renderLegend   renderCalendar  renderNext
+  (timeline)   (count/chips/   (type counts)  (month grid,     (next up)
+                stats/print)                   stacked bars)
+                                 │
+                    updateTitleCountdown(), syncReminders(), scheduleReminderTimer()
+```
+
+- `state` holds `exams`, the search `query`, `activeType / activeStatus / activeTerm` and the
+  calendar month (`calYear`, `calMonth`).
+- **All mutations** of `state.exams` end with `persistExams()`, which keeps the array sorted
+  by start time, folds due exams into the locked `completed` state and writes `localStorage`.
+  Render afterwards (`renderAll()` or `applyFilters()` for filter-only changes).
+- **Filters** are applied in `getVisibleExams()`: term ∩ type ∩ status ∩ search tokens.
+  `isFiltering()` drives the summary text and which chips appear.
+- **Derived views** (stats, calendar, legend) read `termScopedExams()` or the visible list;
+  the calendar always covers the whole active term, not the search result.
+
+## Exam object
+
+```ts
+{
+  id: string,            // crypto.randomUUID()
+  course: string,        // ≤ 40 chars
+  datetime: string,      // "YYYY-MM-DDTHH:mm" (local time)
+  endTime: string,       // "HH:mm" or ""
+  location: string,      // ≤ 50 chars
+  type: '开卷' | '闭卷' | '汇报',
+  status: 'pending' | 'completed',
+  manual: boolean,       // set by a manual toggle (cleared when locked)
+  locked: boolean,       // true once the deadline passed or the exam is auto-completed
+  term: string,          // ≤ 24 chars, e.g. "2026-2027 秋" (inferred from date if missing)
+  notes: string          // ≤ 100 chars
+}
+```
+
+`normalizeExam()` is the single gate: it rejects invalid records and fills defaults
+(including the term inferred by `termForDate`).
+
+## Status & locking rules
+
+| Situation | Result |
+| --- | --- |
+| now < end | `pending` / `completed` as set manually; `locked: false` |
+| now ≥ end | `completed`, `locked: true`, `manual: false` — manual changes refused |
+| editing a locked exam to a **future** slot | unlocked, `status: 'pending'` (data correction) |
+| editing a locked exam but it stays in the past | stays locked |
+
+`examEnd()` computes the deadline (start time if no `endTime`). `syncAutoCompletion()` is called
+on every `persistExams()`, on a timer, on `visibilitychange`, and at init.
+
+## Templates & rendering
+
+- `examCardTemplate(exam)` → `.exam-card` article: title, type badge, edit/delete icon buttons,
+  time + location + notes rows, status toggle button (disabled when locked).
+- `dayTemplate(key, exams)` → `.day-group` section: day rail (number, weekday, count) plus a
+  `.day-stack` of cards.
+- `renderList()` groups the visible exams by date and replaces `#examList` innerHTML.
+- `renderCalendar()` builds the month grid (Monday-first). Each exam day is a `.cal-cell`
+  holding a date number and `.cal-stack` of up to 3 `.cal-bar` (width proportional to duration
+  relative to the longest exam of the day, colour = type, `.is-done` at 50 % opacity), plus
+  `.cal-more` `+N` when the day has more. The cell stretches to the row height so every date
+  in a row shares a baseline.
+- `renderNext()` picks the ongoing exam first, otherwise the earliest upcoming one.
+- `renderSummary()` writes `#resultSummary`, `#activeChips`, `#printMeta`, `#statsLine`.
+
+## Dialogs
+
+| Dialog | Purpose | Notes |
+| --- | --- | --- |
+| `#examDialog` | add / edit an exam | `requestSubmit` goes through `validateExamForm()`; `commitExam()` handles duplicate/overlap prompts (`#conflictDialog`) |
+| `#deleteDialog` | confirm delete | 5 s undo toast (`showToast(..., { actionLabel, onAction })`) |
+| `#backupDialog` | import JSON: merge / overwrite | `parseBackupText()` → `applyImport(mode)` |
+| `#bulkDialog` | bulk import + OCR queue | `openBulkDialog('paste' \| 'ocr')`; paste text, file pick or OCR results |
+| `#conflictDialog` | duplicate / overlap warning | 「返回修改」 or 「仍然添加/保存」 |
+
+`syncModalClass()` toggles `html.dialog-open` (scroll lock) whenever a `<dialog>` is open or
+the filter panel is open.
+
+## Import pipelines
+
+- **Bulk text** → `parseBulkText()`: if `BEGIN:VCALENDAR`+`BEGIN:VEVENT` → `parseIcsText()`;
+  otherwise detect delimiter (tab, comma, Chinese comma, semicolon) → either header-mapped
+  columns (`detectHeaderMap`) or positional/heuristic `candidateFromCells()`; plain text lines
+  go through `flexibleParts()` (the same extractors the OCR parser uses).
+- **`makeExamCandidate(src)`** validates one candidate (course, date, start, location required)
+  and fills type (default 闭卷) and term (inferred from date).
+- **Duplicates** for bulk import use `examSignature(exam) + '|' + term`; existing or in-batch
+  duplicates are disabled and counted.
+- **ICS** → `parseIcsText()`: unfold continuation lines, read `SUMMARY` / `LOCATION` /
+  `DESCRIPTION` / `DTSTART` / `DTEND`, ignore `VALARM` blocks, strip `【类型】` from the summary,
+  convert UTC times to local when `Z` is present.
+- **OCR** → Tesseract.js (`worker.recognize(canvas)`) → `normalizeOcrText()` (collapses inline
+  whitespace but keeps newlines) → `parseExamOcrList()` splits blocks with `splitOcrBlocks()`;
+  one result prefills the form (`applyOcrResult`), several open the confirm queue.
+
+## Export pipelines
+
+- `downloadBlob(filename, blob)` is the only place that creates an `<a download>`; both
+  exports use it.
+- **Backup**: `buildBackupPayload()` → `{ app: 'exam-schedule', version: 2, exportedAt, exams }`
+  (`normalizeExam` applied). Import: `parseBackupText()` accepts an array or `{exams}`, drops
+  invalid records and re-ids colliding ids.
+- **ICS**: `buildIcs(exams)` — RFC 5545 with `VTIMEZONE Asia/Shanghai`, CRLF, 75-byte folding
+  (`icsFold`), escaping (`icsEscape`), `UID:<id>@exam-schedule.local`, two `VALARM`s
+  (`-PT24H`, `-PT1H`). Only pending, unlocked, future exams (`calendarExams()`).
+- **Print**: `@media print` hides all chrome, forces black on white, A4.
+
+## Reminders
+
+- `reminderLevel(exam, now)`: `'1h'` within 60 min before start, `'24h'` between 24 h and 1 h.
+- `syncReminders()` fires `notifyExamReminder()` at most once per `id|datetime|level`
+  (persisted in `final-exam-schedule-reminded`), using `Notification` when permission is
+  granted and falling back to an in-page toast.
+- `scheduleReminderTimer()` arms a timeout for the next threshold; a 60 s interval and
+  `visibilitychange` act as backstops.
+
+## Storage keys
+
+| Key | Owner |
+| --- | --- |
+| `final-exam-schedule-v2` | exam array |
+| `final-exam-schedule-v1` | legacy data read once for migration |
+| `final-exam-schedule-theme` | `light` / `dark` / `system` |
+| `final-exam-schedule-remind` | `on` / `off` |
+| `final-exam-schedule-reminded` | map of fired reminders |
+
+Keys keep the historical `final-exam-schedule-*` prefix so existing users do not lose data.
+
+## Constants worth knowing
+
+`APP_VERSION` (top of script), `STORAGE_KEY`, `DEFAULT_EXAMS` (sample data),
+`OCR_VERSION` / `OCR_CDN` / `OCR_WORKER_PATH` / `OCR_CORE_PATH` / `OCR_LANG_PATH`,
+`BACKUP_APP`, `APP_NAME` / `BASE_TITLE`, `ICS_TZ`.
+
+## Tests
+
+`tests/cdp-test-*.mjs` are standalone scripts: each connects to a Chromium DevTools endpoint
+(provided by `tests/harness.mjs`), drives the real page and prints `PASS/FAIL` lines plus a
+`SUMMARY: n/m passed` line. `tests/run-all.mjs` runs them all; `npm run lint` runs the static
+checks. See `CONTRIBUTING.md`.

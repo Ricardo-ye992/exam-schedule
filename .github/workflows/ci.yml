@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Lint (syntax, ids, ARIA refs, SPDX, version)
+        run: node scripts/lint.mjs
+
+      - name: Install Chromium for the browser tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq chromium-browser || sudo apt-get install -y -qq chromium
+
+      - name: Run browser test suites (offline)
+        run: |
+          export BROWSER_PATH="$(which chromium-browser || which chromium)"
+          node tests/run-all.mjs
+
+      - name: Upload test output on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output
+          path: tests/out
+          retention-days: 7

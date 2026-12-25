@@ -1,0 +1,48 @@
+name: Feature request
+description: Suggest an idea or an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the situation you're in, not only the solution you imagine.
+      placeholder: When I …, I can't …
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+      placeholder: It would help if …
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Where does it fit?
+      options:
+        - Capture (manual form, OCR, bulk import)
+        - Viewing (timeline, calendar, stats)
+        - Search & filter
+        - Reminders & calendar export
+        - Backup / import / print
+        - Appearance & accessibility
+        - Other / not sure
+    validations:
+      required: true
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Project constraints
+      options:
+        - label: This can work fully offline with no backend and no accounts
+          required: true
+        - label: This does not require adding a build step or runtime dependency
+          required: false
+  - type: textarea
+    id: extra
+    attributes:
+      label: Alternatives considered / extra context
+    validations:
+      required: false

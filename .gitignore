@@ -1,0 +1,17 @@
+# local tooling / working folders
+.workbuddy/
+.idea/
+.vscode/
+node_modules/
+
+# browser test profiles and caches
+edge-profile*/
+.chrome-profile*/
+*.log
+
+# test output
+tests/out/
+
+# os noise
+Thumbs.db
+.DS_Store

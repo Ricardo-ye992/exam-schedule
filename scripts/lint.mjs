@@ -1,0 +1,82 @@
+// Zero-dependency static checks for the single-file app (npm run lint).
+// - inline scripts parse as JavaScript
+// - every id is unique; aria-labelledby / aria-controls / for / list / aria-describedby point at real ids
+// - no console.log / debugger / TODO / FIXME left in the page
+// - no external <script src> or <link rel=stylesheet> (the file must stay self-contained)
+// - SPDX header present and APP_VERSION matches package.json
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const file = path.join(ROOT, 'index.html');
+const html = fs.readFileSync(file, 'utf8');
+const errors = [];
+const warns = [];
+const fail = (m) => errors.push(m);
+
+// 1) inline scripts parse
+const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+if (!scripts.length) fail('no inline <script> found');
+scripts.forEach((code, i) => {
+  try { new Function(code); } catch (e) { fail(`inline script #${i} does not parse: ${e.message}`); }
+});
+
+// 2) no external script / stylesheet
+const ext = [...html.matchAll(/<(?:script|link)\b[^>]*(?:\bsrc=|\brel=["']stylesheet["'])[^>]*>/g)].map(m => m[0]);
+if (ext.length) fail('external script/stylesheet reference found: ' + ext.join(' | '));
+
+// Markup only (strip inline script bodies so JS template strings are not mistaken for markup)
+const markup = html.replace(/(<script(?![^>]*\bsrc=)[^>]*>)[\s\S]*?(<\/script>)/g, '$1$2');
+
+// 3) ids unique
+const ids = [...markup.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+const dup = ids.filter((id, i) => ids.indexOf(id) !== i);
+if (dup.length) fail('duplicate id(s): ' + [...new Set(dup)].join(', '));
+const idSet = new Set(ids);
+
+// 4) ARIA / label references resolve
+const refAttrs = [
+  ['for', /<label\b[^>]*\bfor="([^"]+)"/g],
+  ['aria-labelledby', /\baria-labelledby="([^"]+)"/g],
+  ['aria-describedby', /\baria-describedby="([^"]+)"/g],
+  ['aria-controls', /\baria-controls="([^"]+)"/g],
+  ['list', /<input\b[^>]*\blist="([^"]+)"/g]
+];
+for (const [name, re] of refAttrs) {
+  for (const m of markup.matchAll(re)) {
+    for (const ref of m[1].split(/\s+/)) {
+      if (ref && !idSet.has(ref)) fail(`${name}="${ref}" points at a missing id`);
+    }
+  }
+}
+
+// 5) no debug leftovers in the page
+for (const pat of [/\bconsole\.(log|debug|info|trace)\(/, /\bdebugger\b/, /\bTODO\b/, /\bFIXME\b/]) {
+  const hit = html.match(pat);
+  if (hit) fail('leftover debug marker: ' + hit[0]);
+}
+
+// 6) SPDX + version consistency
+if (!/SPDX-License-Identifier:\s*MIT/.test(html)) fail('missing SPDX-License-Identifier header');
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const ver = html.match(/const APP_VERSION = '([^']+)'/);
+if (!ver) fail('APP_VERSION constant not found');
+else if (ver[1] !== pkg.version) fail(`APP_VERSION (${ver[1]}) != package.json version (${pkg.version})`);
+const chg = fs.existsSync(path.join(ROOT, 'CHANGELOG.md')) ? fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8') : '';
+if (chg && !chg.includes('## [' + pkg.version + ']')) fail(`CHANGELOG.md has no section for ${pkg.version}`);
+if (!fs.existsSync(path.join(ROOT, 'LICENSE'))) fail('LICENSE missing');
+
+// 7) soft checks
+if (html.includes('cdn.jsdelivr.net') && !fs.existsSync(path.join(ROOT, 'THIRD-PARTY-NOTICES.md'))) fail('THIRD-PARTY-NOTICES.md missing for the OCR CDN assets');
+if (/[\u4e00-\u9fff]/.test(html) && !/<html[^>]+lang="zh-CN"/.test(html)) fail('lang attribute should be zh-CN');
+const size = Buffer.byteLength(html, 'utf8');
+if (size > 260 * 1024) warns.push(`index.html is ${(size / 1024).toFixed(0)} KB (budget 260 KB)`);
+
+for (const w of warns) console.log('WARN  ' + w);
+if (errors.length) {
+  errors.forEach(e => console.log('FAIL  ' + e));
+  console.log(`\nSUMMARY: lint failed (${errors.length} error${errors.length > 1 ? 's' : ''})`);
+  process.exit(1);
+}
+console.log(`PASS  lint ok — ${ids.length} ids unique, ${scripts.length} script block(s) parse, ${(size / 1024).toFixed(0)} KB`);

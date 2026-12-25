@@ -1,0 +1,5212 @@
+<!DOCTYPE html>
+<!-- Exam Schedule · SPDX-License-Identifier: MIT -->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f2f7" id="themeColorMeta">
+<meta name="application-name" content="Exam Schedule">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Exam Schedule">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%235856d6'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='14' y='16' width='36' height='34' rx='6'/%3E%3Cpath d='M14 26h36M23 12v8M41 12v8'/%3E%3Cpath d='m25 39 5 5 10-10'/%3E%3C/g%3E%3C/svg%3E">
+<meta name="description" content="Exam Schedule：按时间从早到晚查看课程、考试时间、地点与考试类型，支持搜索、筛选、批量导入、OCR 识别与离线使用。">
+<title>Exam Schedule</title>
+<script>
+(function () {
+  var pref = 'system';
+  try {
+    var saved = window.localStorage.getItem('final-exam-schedule-theme');
+    if (saved === 'light' || saved === 'dark' || saved === 'system') pref = saved;
+  } catch (err) { /* storage unavailable */ }
+  var dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.dataset.themePref = pref;
+  var meta = document.getElementById('themeColorMeta');
+  if (meta) meta.setAttribute('content', dark ? '#000000' : '#f2f2f7');
+})();
+</script>
+<style>
+/* ============================================================
+   Tokens — light / dark semantic system
+   Base structure follows the Apple-style web baseline; the accent
+   is shifted to an indigo "exam ink" and type colors are custom.
+   ============================================================ */
+:root {
+  color-scheme: light dark;
+
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Surfaces */
+  --bg-grouped: #f2f2f7;
+  --bg-cell: #ffffff;
+  --field-bg: #e3e3e9;
+  --card-border: rgba(60, 60, 67, 0.10);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --topbar-bg: rgba(242, 242, 247, 0.78);
+  --topbar-border: rgba(60, 60, 67, 0.14);
+  --backdrop: rgba(0, 0, 0, 0.36);
+
+  /* Labels */
+  --label: #000000;
+  --label-2: rgba(60, 60, 67, 0.80);
+  --placeholder: rgba(60, 60, 67, 0.76);
+  --separator: rgba(60, 60, 67, 0.29);
+
+  /* Fills & controls */
+  --fill: rgba(120, 120, 128, 0.20);
+  --fill-2: rgba(120, 120, 128, 0.12);
+  --segment-track: rgba(118, 118, 128, 0.12);
+  --segment-selected: #ffffff;
+  --segment-shadow: 0 1px 2px rgba(0, 0, 0, 0.10), 0 2px 6px rgba(0, 0, 0, 0.05);
+  --dialog-shadow: 0 16px 48px rgba(0, 0, 0, 0.16);
+  --toast-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+
+  /* Accent — indigo */
+  --accent: #5856d6;
+  --accent-fill: #5856d6;
+  --accent-hover: #4a48c4;
+  --accent-text: #4b49c8;
+  --accent-tint: rgba(88, 86, 214, 0.10);
+
+  /* Signals */
+  --danger-text: #c4131f;
+  --danger-tint: rgba(215, 0, 21, 0.10);
+  --red-fill: #d70015;
+  --red-hover: #bd0012;
+  --status-done-fg: #176b32;
+  --status-done-bg: rgba(52, 199, 89, 0.14);
+  --status-done-hover: rgba(52, 199, 89, 0.20);
+
+  /* Exam types — dot only, text always uses --label */
+  --type-open: #237a36;
+  --type-closed: #d70015;
+  --type-present: #a84a00;
+
+  /* Calendar mini bars — solid type fills (non-text, ≥ 4.5:1 against the cell surface) */
+  --bar-open: #1d6b33;
+  --bar-closed: #c4000f;
+  --bar-present: #8f4300;
+
+  /* Toast */
+  --invert-bg: #1c1c1e;
+  --invert-fg: #ffffff;
+
+  /* Radii & motion */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-base: 0.35s;
+  --dur-fast: 0.15s;
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-grouped: #000000;
+  --bg-cell: #1c1c1e;
+  --field-bg: #2c2c2e;
+  --card-border: rgba(255, 255, 255, 0.08);
+  --card-shadow: none;
+  --topbar-bg: rgba(0, 0, 0, 0.72);
+  --topbar-border: rgba(255, 255, 255, 0.10);
+  --backdrop: rgba(0, 0, 0, 0.62);
+
+  --label: #ffffff;
+  --label-2: rgba(235, 235, 245, 0.60);
+  --placeholder: rgba(235, 235, 245, 0.60);
+  --separator: rgba(84, 84, 88, 0.60);
+
+  --fill: rgba(120, 120, 128, 0.36);
+  --fill-2: rgba(120, 120, 128, 0.24);
+  --segment-track: rgba(118, 118, 128, 0.24);
+  --segment-selected: #636366;
+  --segment-shadow: 0 1px 2px rgba(0, 0, 0, 0.30), 0 2px 8px rgba(0, 0, 0, 0.16);
+  --dialog-shadow: 0 24px 70px rgba(0, 0, 0, 0.48);
+  --toast-shadow: 0 12px 36px rgba(0, 0, 0, 0.44);
+
+  --accent: #7d7aff;
+  --accent-fill: #5e5ce6;
+  --accent-hover: #5654d8;
+  --accent-text: #9d9bff;
+  --accent-tint: rgba(125, 122, 255, 0.16);
+
+  --danger-text: #ff7b72;
+  --danger-tint: rgba(255, 69, 58, 0.16);
+  --red-fill: #c9302a;
+  --red-hover: #b82822;
+  --status-done-fg: #6ee792;
+  --status-done-bg: rgba(48, 209, 88, 0.16);
+  --status-done-hover: rgba(48, 209, 88, 0.24);
+
+  --type-open: #30d158;
+  --type-closed: #ff453a;
+  --type-present: #ff9f0a;
+
+  --bar-open: #1f7a3b;
+  --bar-closed: #c62828;
+  --bar-present: #a45100;
+
+  --invert-bg: #f2f2f7;
+  --invert-fg: #1c1c1e;
+}
+
+/* ---------- Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  font-size: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  font-family: var(--font);
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  color: var(--label);
+  background: var(--bg-grouped);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+svg { display: block; }
+[hidden] { display: none !important; }
+html.dialog-open, html.dialog-open body { overflow: hidden; }
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0);
+  white-space: nowrap; border: 0;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+::selection { background: var(--accent-tint); color: var(--label); }
+
+.skip-link {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: 12px;
+  z-index: 200;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-md);
+  background: var(--accent-fill);
+  color: #ffffff;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-160%);
+  transition: transform var(--dur-fast) ease;
+}
+.skip-link:focus { transform: translateY(0); outline-color: var(--label); }
+
+/* ============================================================
+   Top bar — the only floating / glass layer
+   ============================================================ */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding-top: env(safe-area-inset-top);
+  background: var(--topbar-bg);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
+  border-bottom: 0.5px solid var(--topbar-border);
+}
+
+.topbar-inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 1220px;
+  min-height: 60px;
+  margin: 0 auto;
+  padding: 8px clamp(16px, 3vw, 24px);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--label);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  border-radius: 12px;
+  flex-shrink: 0;
+  transition: color var(--dur-fast) ease-out;
+}
+.brand:hover { color: var(--accent-text); }
+.brand-tile {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--accent-fill);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+.brand-tile svg { width: 18px; height: 18px; }
+
+.topbar-date {
+  display: none;
+  padding-left: 12px;
+  border-left: 0.5px solid var(--separator);
+  color: var(--label-2);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.topbar-spacer { flex: 1; }
+
+.topbar .btn {
+  min-height: 44px;
+  padding: 0 16px;
+  flex-shrink: 0;
+}
+.topbar .theme-btn {
+  padding: 0 12px;
+  color: var(--label);
+}
+.theme-icon { display: none; width: 18px; height: 18px; }
+[data-theme-pref="system"] .theme-icon--system,
+[data-theme-pref="light"] .theme-icon--light,
+[data-theme-pref="dark"] .theme-icon--dark { display: block; }
+.theme-label { font-weight: 600; }
+
+@media (max-width: 519px) {
+  .topbar .theme-btn { width: 44px; min-width: 44px; padding: 0; }
+  .theme-label { display: none; }
+}
+
+/* ============================================================
+   Buttons
+   ============================================================ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-family: var(--font);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform var(--dur-fast) ease-out, opacity var(--dur-fast) ease-out, background var(--dur-fast) ease-out;
+}
+.btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+.btn:active { transform: scale(0.97); opacity: 0.88; }
+.btn--prominent { background: var(--accent-fill); color: #ffffff; }
+.btn--prominent:hover { background: var(--accent-hover); }
+.btn--tinted { background: var(--fill-2); color: var(--accent-text); }
+.btn--tinted:hover { background: var(--fill); }
+.btn--plain { background: transparent; color: var(--accent-text); font-weight: 500; padding: 0 10px; }
+.btn--plain:hover { background: var(--fill-2); }
+.btn--danger { background: var(--red-fill); color: #ffffff; }
+.btn--danger:hover { background: var(--red-hover); }
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--label-2);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--dur-fast) ease-out, color var(--dur-fast) ease-out, transform var(--dur-fast) ease-out;
+}
+.icon-btn svg { width: 18px; height: 18px; }
+.icon-btn:hover { background: var(--fill-2); color: var(--label); }
+.icon-btn:active { transform: scale(0.94); }
+
+/* ============================================================
+   Page shell
+   ============================================================ */
+.page {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 24px clamp(16px, 3vw, 24px) calc(80px + env(safe-area-inset-bottom));
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "main";
+  gap: 0;
+}
+
+.main-col { grid-area: main; min-width: 0; }
+.sidebar { display: none; grid-area: sidebar; }
+
+@media (min-width: 980px) {
+  .layout {
+    grid-template-columns: 304px minmax(0, 1fr);
+    grid-template-areas: "sidebar main";
+    gap: 36px;
+    align-items: start;
+  }
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    position: sticky;
+    top: 80px;
+    max-height: calc(100dvh - 98px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    padding: 2px;
+    margin: -2px;
+  }
+  .sidebar::-webkit-scrollbar { display: none; }
+}
+
+/* ---------- Page heading ---------- */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 24px;
+}
+.page-head-copy { min-width: 0; flex: 1 1 200px; }
+.page-title {
+  margin: 0;
+  color: var(--label);
+  font-size: clamp(1.875rem, 7.4vw, 2.125rem);
+  font-weight: 700;
+  line-height: 1.21;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.page-head-action { flex: 0 0 auto; min-height: 44px; padding: 0 16px; }
+@media (max-width: 519px) {
+  .page-head { align-items: flex-start; }
+  .page-head-action { padding: 0 12px; font-size: 0.875rem; }
+}
+.page-summary {
+  margin: 8px 0 0;
+  color: var(--label-2);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.print-meta { display: none; }
+.term-select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 12px;
+  border: 0.5px solid var(--card-border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-cell);
+  color: var(--label);
+  font-family: var(--font);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) ease-out;
+}
+.term-select:hover { border-color: var(--accent); }
+.term-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* ---------- Search + filter ---------- */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.search-box {
+  position: relative;
+  flex: 1 1 250px;
+  max-width: 430px;
+  min-height: 48px;
+  border-radius: var(--radius-md);
+  background: var(--field-bg);
+  transition: box-shadow var(--dur-fast) ease-out;
+}
+.search-box:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+
+.search-icon {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  width: 18px;
+  height: 18px;
+  color: var(--label-2);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.search-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 48px 0 40px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--label);
+  font-size: 1rem;
+  line-height: 1.3;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.search-input::placeholder { color: var(--placeholder); opacity: 1; }
+.search-input:focus { outline: none; }
+.search-input:focus-visible { outline: none; }
+.search-input::-webkit-search-decoration,
+.search-input::-webkit-search-cancel-button,
+.search-input::-webkit-search-results-button { display: none; -webkit-appearance: none; }
+
+.search-clear {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 44px;
+  height: 44px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--label-2);
+  cursor: pointer;
+  transition: color var(--dur-fast) ease-out, background var(--dur-fast) ease-out;
+}
+.search-clear svg { width: 17px; height: 17px; }
+.search-clear:hover { color: var(--label); background: var(--fill-2); }
+
+/* Segmented control — type filter */
+.segmented {
+  position: relative;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 12px;
+  background: var(--segment-track);
+  width: 100%;
+  --seg-index: 0;
+}
+#typeFilter { --seg-count: 4; }
+#statusFilter, #formType { --seg-count: 3; }
+
+.segmented-thumb {
+  position: absolute;
+  z-index: 0;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc((100% - 4px - 2px * (var(--seg-count) - 1)) / var(--seg-count));
+  border-radius: 9px;
+  background: var(--segment-selected);
+  box-shadow: var(--segment-shadow);
+  pointer-events: none;
+  transform: translateX(calc(var(--seg-index) * (100% + 2px)));
+  transition: transform 0.28s var(--ease-sheet), background var(--dur-fast) ease-out;
+}
+.segmented button {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--label);
+  font-family: var(--font);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--dur-fast) ease-out;
+}
+.segmented button[aria-pressed="false"]:hover { background: var(--fill-2); }
+.segmented button[aria-pressed="true"] { font-weight: 600; }
+
+/* Filter trigger + popover (desktop) / bottom sheet (mobile) */
+.filter-wrap { position: relative; flex: 0 0 auto; }
+.filter-trigger {
+  background: var(--bg-cell);
+  color: var(--label);
+  border: 0.5px solid var(--card-border);
+  padding: 0 14px;
+  box-shadow: var(--card-shadow);
+}
+.filter-trigger svg { width: 16px; height: 16px; }
+.filter-trigger:hover { background: var(--fill-2); }
+.filter-trigger[aria-expanded="true"],
+.filter-trigger.is-active { background: var(--accent-tint); color: var(--accent-text); }
+.filter-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-fill);
+  color: #ffffff;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1;
+}
+.filter-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  background: var(--backdrop);
+}
+.filter-panel {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 288px;
+  max-width: calc(100vw - 32px);
+  padding: 16px;
+  border: 0.5px solid var(--card-border);
+  border-radius: var(--radius-md);
+  background: var(--bg-cell);
+  box-shadow: var(--dialog-shadow);
+  animation: sheet-pop 0.24s var(--ease-sheet);
+}
+.filter-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.filter-panel-title {
+  margin: 0;
+  color: var(--label);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.filter-panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 0.5px solid var(--separator);
+}
+.filter-active {
+  flex: 1 1 100%;
+  color: var(--label-2);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.filter-clear { min-height: 44px; margin-left: auto; }
+.filter-done { min-height: 44px; padding: 0 18px; }
+.filter-panel .segmented { width: 100%; }
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+.filter-group-label {
+  color: var(--label-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.filter-term { width: 100%; }
+
+/* ---------- Results meta ---------- */
+.results-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin: 0 0 14px;
+  padding: 0 3px;
+  color: var(--label-2);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.results-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.results-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+}
+.results-count { margin: 0; font-variant-numeric: tabular-nums; }
+.active-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  max-width: 220px;
+  padding: 0 8px 0 10px;
+  border: 0.5px solid var(--card-border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-cell);
+  color: var(--accent-text);
+  font-family: var(--font);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: background var(--dur-fast) ease-out;
+}
+.filter-chip:hover { background: var(--accent-tint); }
+.filter-chip svg { width: 12px; height: 12px; flex-shrink: 0; }
+.sort-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.sort-note svg { width: 13px; height: 13px; }
+.stats-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin: 0;
+  color: var(--label-2);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.stats-line span { white-space: nowrap; }
+.stats-line span + span::before {
+  content: "·";
+  margin-right: 6px;
+  color: var(--separator);
+}
+.stats-line strong { color: var(--label); font-weight: 600; }
+
+/* ============================================================
+   Exam timeline
+   ============================================================ */
+.exam-list {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.day-group {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 16px;
+  scroll-margin-top: 84px;
+}
+
+.day-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-top: 8px;
+  min-width: 0;
+}
+.day-num {
+  color: var(--label);
+  font-size: 2.125rem;
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.day-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+  margin: 8px 0 4px;
+  color: var(--label-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.day-label:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.day-count {
+  color: var(--label-2);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.day-rail::after {
+  content: "";
+  width: 24px;
+  height: 3px;
+  margin-top: 12px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.day-stack {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+
+.exam-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 12px 16px 20px;
+  border: 0.5px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-cell);
+  box-shadow: var(--card-shadow);
+  transition: box-shadow var(--dur-base) ease-out, border-color var(--dur-base) ease-out;
+}
+.day-group.is-flash .exam-card {
+  border-color: transparent;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.exam-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.exam-course {
+  margin: 0;
+  color: var(--label);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.012em;
+  overflow-wrap: anywhere;
+}
+
+.type-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  background: var(--fill-2);
+  color: var(--label);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.type-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.type-dot[data-type="开卷"] { background: var(--type-open); }
+.type-dot[data-type="闭卷"] { background: var(--type-closed); }
+.type-dot[data-type="汇报"] { background: var(--type-present); }
+
+.card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  flex-shrink: 0;
+}
+.edit-btn:hover { background: var(--accent-tint); color: var(--accent-text); }
+.delete-btn:hover { background: var(--danger-tint); color: var(--danger-text); }
+
+.exam-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.exam-when, .exam-where {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.exam-when {
+  color: var(--label);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.exam-where {
+  color: var(--label-2);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.exam-icon {
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  color: var(--accent-text);
+  flex-shrink: 0;
+}
+.exam-where .exam-icon { color: var(--label-2); }
+.exam-notes {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  color: var(--label-2);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.exam-notes .exam-icon { color: var(--label-2); }
+
+.exam-foot {
+  display: flex;
+  align-items: center;
+  margin-top: auto;
+  padding-top: 2px;
+}
+.status-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--fill-2);
+  color: var(--label-2);
+  font-family: var(--font);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--dur-fast) ease-out, color var(--dur-fast) ease-out;
+}
+.status-toggle svg { width: 15px; height: 15px; flex-shrink: 0; }
+.status-toggle:hover { background: var(--fill); color: var(--label); }
+.status-toggle.is-completed {
+  background: var(--status-done-bg);
+  color: var(--status-done-fg);
+}
+.status-toggle.is-completed:hover { background: var(--status-done-hover); }
+.status-toggle:disabled { cursor: not-allowed; }
+.status-toggle.is-locked:hover { background: var(--status-done-bg); }
+
+@media (max-width: 699px) {
+  .controls { gap: 10px; }
+  .search-box { flex: 1 1 160px; max-width: none; min-width: 0; order: 1; }
+  .filter-wrap { order: 2; }
+  .filter-panel {
+    position: fixed;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-width: none;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-bottom: 0;
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+    animation: filter-sheet-up 0.34s var(--ease-sheet);
+  }
+  .filter-panel::before {
+    content: "";
+    display: block;
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--separator);
+    margin: 0 auto 14px;
+  }
+  .filter-chip { min-height: 44px; }
+  .exam-list { gap: 20px; }
+  .day-group {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    scroll-margin-top: 76px;
+  }
+  .day-rail {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 0 2px 8px;
+    border-bottom: 0.5px solid var(--separator);
+  }
+  .day-num { font-size: 1.75rem; letter-spacing: -0.03em; }
+  .day-label { margin: 0; font-size: 0.875rem; }
+  .day-count { margin-left: auto; font-size: 0.8125rem; }
+  .day-rail::after { display: none; }
+  .icon-btn { width: 44px; height: 44px; }
+  .status-toggle { min-height: 44px; }
+}
+@media (pointer: coarse) {
+  .icon-btn { width: 44px; height: 44px; }
+  .status-toggle { min-height: 44px; }
+  .cal-nav { width: 44px; height: 44px; }
+  .cal-cell { height: 44px; }
+}
+
+/* ---------- Empty states ---------- */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 24px;
+  border: 0.5px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-cell);
+  box-shadow: var(--card-shadow);
+  text-align: center;
+}
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 6px;
+  border-radius: 18px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.empty-icon svg { width: 28px; height: 28px; }
+.empty-title {
+  margin: 0;
+  color: var(--label);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+.empty-text {
+  max-width: 350px;
+  margin: 0 0 10px;
+  color: var(--label-2);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+/* ============================================================
+   Sidebar cards
+   ============================================================ */
+.side-card {
+  padding: 16px;
+  border: 0.5px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-cell);
+  box-shadow: var(--card-shadow);
+}
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.side-eyebrow {
+  margin: 0;
+  color: var(--label-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+}
+.side-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  flex-shrink: 0;
+}
+.side-mark svg { width: 16px; height: 16px; }
+
+.next-course {
+  margin: 4px 0 12px;
+  color: var(--label);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.next-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.next-row + .next-row { margin-top: 8px; }
+.next-row svg { width: 16px; height: 16px; margin-top: 3px; color: var(--accent-text); flex-shrink: 0; }
+.next-row--when { color: var(--label); font-weight: 500; font-variant-numeric: tabular-nums; }
+.next-row--where { color: var(--label-2); }
+.next-row--where svg { color: var(--label-2); }
+.next-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 0.5px solid var(--separator);
+}
+.countdown {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.next-empty {
+  margin: 4px 0 0;
+  color: var(--label-2);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+.next-empty strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--label);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+/* ---------- Mini calendar ---------- */
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.cal-title {
+  color: var(--label);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.cal-nav {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent-text);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--dur-fast) ease-out, transform var(--dur-fast) ease-out;
+}
+.cal-nav svg { width: 18px; height: 18px; }
+.cal-nav:hover { background: var(--fill-2); }
+.cal-nav:active { transform: scale(0.94); }
+
+.cal-weekdays, .cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+.cal-weekdays { margin-bottom: 2px; }
+.cal-weekdays span {
+  color: var(--label-2);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.7;
+  text-align: center;
+}
+/* Calendar day cell — date number on top, a vertical stack of mini bars below.
+   One rounded bar per exam on that day (width ∝ duration, colour = type);
+   a "+N" chip appears when a day has more exams than the stack shows. */
+/* Cells stretch with their row: a row holding an exam day grows so every date in
+   that row keeps the same baseline (grid align-items: stretch is the default). */
+.cal-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 3px;
+  width: 100%;
+  min-height: 44px;
+  padding: 5px 1px 2px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--label);
+  font-size: 0.8125rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+/* Days with exams need room for the date plus up to three stacked bars and a "+N" chip */
+.cal-cell.has-exam { min-height: 58px; padding-bottom: 4px; }
+.cal-daynum { line-height: 1; }
+button.cal-cell {
+  background: var(--accent-tint);
+  color: var(--label);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-fast) ease-out, transform var(--dur-fast) ease-out;
+}
+button.cal-cell:hover { background: var(--fill); }
+button.cal-cell:active { transform: scale(0.94); }
+.cal-cell.is-today { box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+.cal-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 0 4px;
+  min-width: 0;
+}
+.cal-stack .cal-bar { align-self: flex-start; }
+.cal-bar {
+  display: block;
+  height: 4px;
+  min-width: 5px;
+  max-width: 100%;
+  border-radius: 2px;
+  flex: 0 0 auto;
+}
+.cal-bar[data-type="开卷"] { background: var(--bar-open); }
+.cal-bar[data-type="闭卷"] { background: var(--bar-closed); }
+.cal-bar[data-type="汇报"] { background: var(--bar-present); }
+.cal-bar.is-done { opacity: 0.5; }
+.cal-more {
+  color: var(--label-2);
+  font-size: 0.5625rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 0.5px solid var(--separator);
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--label-2);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.legend-swatch {
+  width: 10px;
+  height: 4px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.legend-swatch[data-type="开卷"] { background: var(--bar-open); }
+.legend-swatch[data-type="闭卷"] { background: var(--bar-closed); }
+.legend-swatch[data-type="汇报"] { background: var(--bar-present); }
+.legend-count { color: var(--label-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ============================================================
+   Add-exam sheet (mobile bottom sheet → centered dialog on wide)
+   ============================================================ */
+dialog {
+  color: var(--label);
+  font-family: var(--font);
+}
+dialog::backdrop {
+  background: var(--backdrop);
+  animation: backdrop-in 0.25s ease-out;
+}
+
+.sheet-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+}
+.sheet-dialog[open] {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: 92dvh;
+  border-radius: 24px 24px 0 0;
+  background: var(--bg-cell);
+  box-shadow: var(--dialog-shadow);
+  overflow: hidden;
+  animation: sheet-up 0.34s var(--ease-sheet);
+}
+
+.sheet-head {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: 8px 12px;
+  border-bottom: 0.5px solid var(--separator);
+  background: var(--bg-cell);
+}
+.sheet-title {
+  margin: 0;
+  color: var(--label);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+}
+.sheet-cancel { justify-self: start; min-width: 60px; justify-content: flex-start; }
+.sheet-submit { justify-self: end; min-height: 44px; padding: 0 20px; }
+
+.sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+.form-intro {
+  margin: 0;
+  color: var(--label-2);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+/* OCR import — loaded on demand, never blocks manual entry */
+.ocr-import {
+  padding: 12px;
+  border: 0.5px solid var(--card-border);
+  border-radius: var(--radius-md);
+  background: var(--bg-grouped);
+}
+.ocr-import-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.ocr-trigger { padding: 0 14px; }
+.ocr-note {
+  flex: 1 1 160px;
+  color: var(--label-2);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+.ocr-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+.ocr-preview img {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: var(--bg-cell);
+  border: 0.5px solid var(--card-border);
+}
+.ocr-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.ocr-status {
+  flex: 1 1 160px;
+  color: var(--label-2);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.ocr-status.is-error { color: var(--danger-text); }
+.ocr-status.is-done { color: var(--status-done-fg); }
+.ocr-btn { min-height: 44px; padding: 0 10px; font-size: 0.8125rem; }
+.ocr-progress {
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--fill);
+}
+.ocr-progress span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent-fill);
+  transition: width 0.2s ease-out;
+}
+.ocr-result {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 0.5px solid var(--separator);
+  color: var(--label-2);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.field-group.is-inferred .text-input,
+.field-group.is-inferred .form-segmented {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* Date field — unified Chinese placeholder/value over the native date input */
+.date-field { position: relative; }
+.date-display {
+  display: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 15px;
+  right: 44px;
+  align-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--label);
+  font-size: 1rem;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.date-ph { color: var(--placeholder); }
+.date-val { color: var(--label); font-variant-numeric: tabular-nums; }
+@supports selector(input::-webkit-datetime-edit) {
+  .date-display { display: flex; }
+  .date-field .text-input::-webkit-datetime-edit { color: transparent; }
+  .date-field.is-keyboard .text-input::-webkit-datetime-edit { color: var(--label); }
+  .date-field.is-keyboard .date-display { visibility: hidden; }
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.field-label {
+  color: var(--label-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.field-optional { font-weight: 400; }
+
+.text-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--field-bg);
+  color: var(--label);
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.3;
+  transition: border-color var(--dur-fast) ease-out, box-shadow var(--dur-fast) ease-out;
+}
+.text-input::placeholder { color: var(--placeholder); opacity: 1; }
+.text-input:focus { outline: none; }
+.text-input:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+.text-input[aria-invalid="true"] { border-color: var(--danger-text); }
+
+/* Term field — two native selects (academic year + autumn/spring) that compose the stored term */
+.term-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.term-field .term-part {
+  height: 48px;
+  padding: 0 26px 0 11px;
+  font-size: 0.9375rem;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 15px 15px;
+}
+
+.time-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.field-group--date { grid-column: 1 / -1; }
+.extra-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.field-error {
+  display: none;
+  align-items: flex-start;
+  gap: 5px;
+  margin: 0;
+  color: var(--danger-text);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.field-error svg { width: 14px; height: 14px; margin-top: 2px; flex-shrink: 0; }
+.field-group.has-error .field-error { display: flex; }
+
+.form-segmented {
+  display: flex;
+  width: 100%;
+  padding: 2px;
+  border-radius: 12px;
+}
+.form-segmented button {
+  flex: 1 1 0;
+  min-height: 44px;
+  font-size: 0.9375rem;
+}
+
+@media (min-width: 520px) {
+  .time-grid { grid-template-columns: 1.15fr 1fr 1fr; }
+  .field-group--date { grid-column: auto; }
+  .extra-grid { grid-template-columns: 1.25fr 1fr; }
+}
+
+@media (min-width: 640px) {
+  .sheet-dialog[open] { align-items: center; padding: 24px; }
+  .sheet {
+    max-height: min(88vh, 760px);
+    border-radius: 24px;
+    animation-name: sheet-pop;
+  }
+}
+
+@keyframes filter-sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes sheet-up {
+  from { transform: translateY(30px); opacity: 0.65; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes sheet-pop {
+  from { transform: translateY(8px) scale(0.975); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ---------- Delete confirmation ---------- */
+.confirm-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 20px;
+  border: 0;
+  background: transparent;
+  overflow: auto;
+}
+.confirm-dialog[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.confirm-card {
+  width: min(100%, 344px);
+  padding: 24px 20px 20px;
+  border: 0.5px solid var(--card-border);
+  border-radius: 24px;
+  background: var(--bg-cell);
+  box-shadow: var(--dialog-shadow);
+  text-align: center;
+  animation: sheet-pop 0.24s var(--ease-sheet);
+}
+.confirm-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background: var(--danger-tint);
+  color: var(--danger-text);
+}
+.confirm-icon svg { width: 22px; height: 22px; }
+.confirm-title {
+  margin: 0 0 6px;
+  color: var(--label);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+.confirm-desc {
+  margin: 0 0 20px;
+  color: var(--label-2);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.confirm-actions .btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  font-size: 1rem;
+}
+.confirm-actions--stack {
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.confirm-icon--warning {
+  background: var(--fill-2);
+  color: var(--type-present);
+}
+
+/* ---------- Data & tools footer (grouped by task) ---------- */
+.page-footer { margin-top: 28px; }
+.tools-panel {
+  padding: 18px;
+  border: 0.5px solid var(--card-border);
+  border-radius: var(--radius-md);
+  background: var(--bg-cell);
+  box-shadow: var(--card-shadow);
+}
+.tools-head { margin-bottom: 14px; }
+.tools-title {
+  margin: 0 0 4px;
+  color: var(--label);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.tools-desc {
+  margin: 0;
+  color: var(--label-2);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.tools-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  border-top: 0.5px solid var(--separator);
+}
+.tools-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 16px 2px;
+}
+.tools-group:first-child { padding-left: 0; }
+.tools-group + .tools-group { border-left: 0.5px solid var(--separator); }
+.tools-group:nth-child(2) { padding-left: 16px; }
+.tools-group-title {
+  margin: 0;
+  color: var(--label-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+}
+.tools-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tools-actions .btn { min-height: 44px; padding: 0 14px; }
+.tools-note {
+  margin: 0;
+  color: var(--label-2);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.tools-about {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 0.5px solid var(--separator);
+  color: var(--label-2);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.remind-toggle[aria-pressed="true"] { background: var(--accent-fill); color: #ffffff; }
+.remind-toggle[aria-pressed="true"]:hover { background: var(--accent-hover); }
+@media (max-width: 899px) {
+  .tools-groups { grid-template-columns: minmax(0, 1fr); }
+  .tools-group,
+  .tools-group:nth-child(2) { padding: 14px 0; }
+  .tools-group + .tools-group { border-left: 0; border-top: 0.5px solid var(--separator); }
+  .tools-group:last-child { padding-bottom: 2px; }
+  .tools-panel { padding: 16px; }
+}
+
+/* ---------- Bulk import ---------- */
+.bulk-text {
+  width: 100%;
+  min-height: 118px;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--field-bg);
+  color: var(--label);
+  font-family: var(--font);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  resize: vertical;
+}
+.bulk-text::placeholder { color: var(--placeholder); opacity: 1; }
+.bulk-text:focus { outline: none; }
+.bulk-text:focus-visible { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 0; }
+.bulk-file-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.bulk-file-row .btn { min-height: 44px; }
+.bulk-summary { margin: 0; color: var(--label-2); font-size: 0.8125rem; line-height: 1.5; }
+.bulk-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 250px;
+  margin: 0;
+  padding: 0 2px 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.bulk-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0.5px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--bg-grouped);
+}
+.bulk-item input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  flex-shrink: 0;
+  accent-color: var(--accent-fill);
+}
+.bulk-item.is-duplicate { opacity: 0.66; }
+.bulk-item.is-invalid { opacity: 0.78; }
+.bulk-item-body { flex: 1; min-width: 0; }
+.bulk-item-title {
+  margin: 0;
+  color: var(--label);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.bulk-item-meta {
+  margin: 2px 0 0;
+  color: var(--label-2);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.bulk-badge {
+  display: inline-block;
+  margin: 0 6px 0 0;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--fill-2);
+  color: var(--label-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.bulk-badge--warn { background: var(--danger-tint); color: var(--danger-text); }
+
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 12px 16px;
+  border-radius: 24px;
+  background: var(--invert-bg);
+  color: var(--invert-fg);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.4;
+  box-shadow: var(--toast-shadow);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 12px);
+  transition: opacity 0.2s ease-out, transform 0.28s var(--ease-sheet);
+}
+.toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+.toast svg { width: 17px; height: 17px; flex-shrink: 0; }
+.toast-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 10px;
+  margin: -8px -6px -8px -2px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--invert-fg);
+  font-family: var(--font);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  pointer-events: auto;
+  flex-shrink: 0;
+}
+.toast-action:hover { opacity: 0.78; }
+
+/* ============================================================
+   Adaptive details & preferences
+   ============================================================ */
+@media (min-width: 700px) {
+  .topbar-date { display: inline-block; }
+  .segmented { width: auto; }
+  .filter-backdrop { display: none; }
+}
+
+@media (max-width: 380px) {
+  .search-box { flex-basis: 160px; max-width: none; }
+  .topbar-inner { gap: 8px; }
+  .topbar .btn { padding: 0 12px; }
+  /* With the longer "Exam Schedule" wordmark, the add button collapses to a 44px glyph on narrow phones
+     so the brand, add and theme controls never collide (the button keeps its accessible name). */
+  .topbar .btn--prominent { width: 44px; min-width: 44px; padding: 0; gap: 0; }
+  .topbar .btn--prominent span { display: none; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .topbar {
+    background: var(--bg-grouped);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root[data-theme="light"] {
+    --label-2: rgba(60, 60, 67, 0.86);
+    --placeholder: rgba(60, 60, 67, 0.86);
+    --separator: rgba(60, 60, 67, 0.55);
+    --card-border: rgba(60, 60, 67, 0.32);
+    --field-bg: #d9d9df;
+  }
+  :root[data-theme="dark"] {
+    --label-2: rgba(235, 235, 245, 0.82);
+    --placeholder: rgba(235, 235, 245, 0.82);
+    --separator: rgba(235, 235, 245, 0.50);
+    --card-border: rgba(255, 255, 255, 0.24);
+    --field-bg: #3a3a3c;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Print / Save as PDF ---------- */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  :root, :root[data-theme="dark"] {
+    color-scheme: light;
+    --bg-grouped: #ffffff;
+    --bg-cell: #ffffff;
+    --field-bg: #ffffff;
+    --card-border: #8e8e93;
+    --card-shadow: none;
+    --label: #000000;
+    --label-2: #333333;
+    --separator: #b0b0b5;
+    --accent-text: #000000;
+    --accent-tint: transparent;
+    --status-done-fg: #000000;
+    --status-done-bg: #eeeeee;
+    --type-open: #000000;
+    --type-closed: #000000;
+    --type-present: #000000;
+  }
+  html, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .topbar, .skip-link, .controls, .results-bar, .stats-line, .sidebar, .page-footer,
+  .filter-panel, .filter-backdrop, .toast, .term-bar, .page-head-action, dialog {
+    display: none !important;
+  }
+  .page { max-width: none; margin: 0; padding: 0; }
+  .layout { display: block; }
+  .main-col { width: 100%; }
+  .page-head { margin: 0 0 14px; }
+  .page-title { font-size: 22px; }
+  .page-summary { color: #333333; }
+  .print-meta { display: block; margin: 4px 0 0; color: #333333; font-size: 12px; line-height: 1.5; }
+  .exam-list { gap: 12px; }
+  .day-group {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 8px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .day-rail { padding-top: 2px; }
+  .day-num { font-size: 20px; }
+  .day-rail::after { display: none; }
+  .day-stack { gap: 8px; }
+  .exam-card {
+    background: #ffffff !important;
+    border: 1px solid #000000 !important;
+    box-shadow: none !important;
+    padding: 8px 10px !important;
+    gap: 6px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .card-actions, .exam-foot { display: none !important; }
+  .exam-head { gap: 8px; }
+  .exam-course { font-size: 14px; }
+  .type-badge {
+    border: 1px solid #000000;
+    background: transparent !important;
+    color: #000000 !important;
+  }
+  .type-dot { background: #000000 !important; }
+  .exam-icon, .exam-notes .exam-icon { color: #000000 !important; }
+  .exam-notes { color: #000000 !important; }
+  .empty-state { display: none !important; }
+  .exam-card.is-completed { opacity: 1 !important; }
+  a[href]::after { content: none !important; }
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要内容</a>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#main" aria-label="Exam Schedule，回到考试列表">
+      <span class="brand-tile" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="m9 15 2 2 4-4"/></svg>
+      </span>
+      <span class="brand-name">Exam Schedule</span>
+    </a>
+    <span class="topbar-date" id="todayLabel"></span>
+    <span class="topbar-spacer"></span>
+    <button class="btn btn--prominent" type="button" id="openAddBtn" aria-label="添加考试" title="添加考试">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+      <span>添加考试</span>
+    </button>
+    <button class="btn btn--tinted theme-btn" type="button" id="themeToggle" aria-label="外观：跟随系统，点击切换为浅色" title="外观：跟随系统，点击切换为浅色">
+      <svg class="theme-icon theme-icon--system" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
+      <svg class="theme-icon theme-icon--light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+      <svg class="theme-icon theme-icon--dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      <span class="theme-label" aria-hidden="true">系统</span>
+    </button>
+  </div>
+</header>
+
+<div class="page">
+  <div class="layout">
+    <main class="main-col" id="main">
+      <header class="page-head">
+        <div class="page-head-copy">
+          <h1 class="page-title" id="pageTitle">我的考试安排</h1>
+          <p class="page-summary" id="pageSummary">正在整理考试安排…</p>
+          <p class="print-meta" id="printMeta" aria-hidden="true"></p>
+        </div>
+        <button class="btn btn--tinted page-head-action" type="button" id="openBulkBtn" title="批量导入 CSV / 表格文本 / .ics">批量导入考试</button>
+      </header>
+
+      <div class="controls">
+        <div class="search-box" role="search">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <label class="visually-hidden" for="searchInput">搜索课程名称或考试类型</label>
+          <input class="search-input" id="searchInput" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="搜索课程名称或考试类型" aria-controls="examList">
+          <button class="search-clear" type="button" id="searchClear" aria-label="清除搜索" title="清除搜索" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="filter-wrap">
+          <button class="btn filter-trigger" type="button" id="filterTrigger" aria-expanded="false" aria-controls="filterPanel" aria-haspopup="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M7 12h10"/><path d="M10 18h4"/></svg>
+            筛选
+            <span class="filter-badge" id="filterBadge" hidden>1</span>
+          </button>
+          <div class="filter-panel" id="filterPanel" hidden>
+            <div class="filter-panel-head">
+              <h2 class="filter-panel-title" id="filterPanelTitle">筛选考试</h2>
+              <button class="icon-btn" type="button" id="filterClose" aria-label="关闭筛选">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              </button>
+            </div>
+            <div class="filter-group">
+              <label class="filter-group-label" for="termSelect">学期</label>
+              <select class="term-select filter-term" id="termSelect"></select>
+            </div>
+            <div class="filter-group">
+              <span class="filter-group-label" id="typeFilterLabel">考试类型</span>
+              <div class="segmented" id="typeFilter" role="group" aria-labelledby="typeFilterLabel">
+                <span class="segmented-thumb" aria-hidden="true"></span>
+                <button type="button" data-value="全部" aria-pressed="true" tabindex="0">全部</button>
+                <button type="button" data-value="开卷" aria-pressed="false" tabindex="-1">开卷</button>
+                <button type="button" data-value="闭卷" aria-pressed="false" tabindex="-1">闭卷</button>
+                <button type="button" data-value="汇报" aria-pressed="false" tabindex="-1">汇报</button>
+              </div>
+            </div>
+            <div class="filter-group">
+              <span class="filter-group-label" id="statusFilterLabel">完成状态</span>
+              <div class="segmented" id="statusFilter" role="group" aria-labelledby="statusFilterLabel">
+                <span class="segmented-thumb" aria-hidden="true"></span>
+                <button type="button" data-value="全部" aria-pressed="true" tabindex="0">全部</button>
+                <button type="button" data-value="未完成" aria-pressed="false" tabindex="-1">未完成</button>
+                <button type="button" data-value="已完成" aria-pressed="false" tabindex="-1">已完成</button>
+              </div>
+            </div>
+            <div class="filter-panel-foot">
+              <span class="filter-active" id="filterActive">未设置筛选条件</span>
+              <button class="btn btn--plain filter-clear" type="button" id="filterClear">重置</button>
+              <button class="btn btn--prominent filter-done" type="button" id="filterDone">完成</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="filter-backdrop" id="filterBackdrop" hidden></div>
+
+      <div class="results-bar">
+        <div class="results-left">
+          <p class="results-count" id="resultSummary" role="status" aria-live="polite">共 0 场考试</p>
+          <div class="active-chips" id="activeChips" aria-label="已生效的筛选条件"></div>
+        </div>
+        <div class="results-meta">
+          <p class="stats-line" id="statsLine" hidden></p>
+          <span class="sort-note" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+            从早到晚
+          </span>
+        </div>
+      </div>
+
+      <div class="exam-list" id="examList" aria-label="考试列表"></div>
+    </main>
+
+    <aside class="sidebar" aria-label="考试概览">
+      <section class="side-card" aria-labelledby="nextHeading">
+        <div class="side-head">
+          <h2 class="side-eyebrow" id="nextHeading">下一场考试</h2>
+          <span class="side-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><path d="M17.5 17.5 16 16.3V14"/><circle cx="16" cy="16" r="6"/></svg>
+          </span>
+        </div>
+        <div id="nextContent"></div>
+      </section>
+
+      <section class="side-card cal-card" aria-labelledby="calHeading">
+        <div class="side-head">
+          <h2 class="side-eyebrow" id="calHeading">考试日历</h2>
+        </div>
+        <div class="cal-head">
+          <button class="cal-nav" type="button" id="calPrev" aria-label="上个月">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <strong class="cal-title" id="calTitle" aria-live="polite"></strong>
+          <button class="cal-nav" type="button" id="calNext" aria-label="下个月">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+        <div class="cal-weekdays" aria-hidden="true">
+          <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+        </div>
+        <div class="cal-grid" id="calGrid" role="group" aria-label="有考试的日期"></div>
+        <div class="legend" id="legend" role="list" aria-label="各类型考试数量"></div>
+      </section>
+    </aside>
+  </div>
+
+  <footer class="page-footer" aria-labelledby="toolsHeading">
+    <section class="tools-panel" aria-labelledby="toolsHeading">
+      <div class="tools-head">
+        <h2 class="tools-title" id="toolsHeading">数据与工具</h2>
+        <p class="tools-desc">考试数据只保存在当前浏览器中，清除浏览数据或更换设备会丢失，建议定期导出备份。</p>
+      </div>
+      <div class="tools-groups">
+        <section class="tools-group" aria-labelledby="backupHeading">
+          <h3 class="tools-group-title" id="backupHeading">备份与恢复</h3>
+          <div class="tools-actions">
+            <button class="btn btn--tinted" type="button" id="exportBackupBtn">导出备份</button>
+            <button class="btn btn--tinted" type="button" id="importBackupBtn">导入备份</button>
+            <input type="file" id="importBackupInput" accept="application/json,.json" hidden>
+          </div>
+          <p class="tools-note">导出为 .json 备份；导入备份时可选合并或覆盖当前时间表。</p>
+        </section>
+        <section class="tools-group" aria-labelledby="remindHeading">
+          <h3 class="tools-group-title" id="remindHeading">日历与提醒</h3>
+          <div class="tools-actions">
+            <button class="btn btn--tinted" type="button" id="exportCalendarBtn" title="导出 .ics，包含提前 24 小时与提前 1 小时提醒">导出日历 (.ics)</button>
+            <button class="btn btn--tinted remind-toggle" type="button" id="remindToggle" aria-pressed="false">
+              <span id="remindToggleLabel">开启考试提醒</span>
+            </button>
+          </div>
+          <p class="tools-note">.ics 可导入手机或电脑日历，自带提前 24 小时与 1 小时提醒；开启页面提醒后，页面打开期间到点弹出通知，标题栏同步显示下一场倒计时。</p>
+        </section>
+        <section class="tools-group" aria-labelledby="printHeading">
+          <h3 class="tools-group-title" id="printHeading">打印清单</h3>
+          <div class="tools-actions">
+            <button class="btn btn--tinted" type="button" id="printBtn">打印 / 存为 PDF</button>
+          </div>
+          <p class="tools-note">只保留标题与当前显示的考试清单，自动切换为黑白高对比排版。</p>
+        </section>
+      </div>
+      <p class="tools-about" id="aboutLine">Exam Schedule <span id="appVersion">v1.0.0</span> · 数据只保存在本机浏览器 · MIT 许可</p>
+    </section>
+  </footer>
+</div>
+
+<!-- Add exam dialog -->
+<dialog class="sheet-dialog" id="examDialog" aria-labelledby="dialogTitle">
+  <form class="sheet" id="examForm" novalidate>
+    <header class="sheet-head">
+      <button class="btn btn--plain sheet-cancel" type="button" id="cancelAddBtn">取消</button>
+      <h2 class="sheet-title" id="dialogTitle">添加考试</h2>
+      <button class="btn btn--prominent sheet-submit" type="submit" id="dialogSubmit">添加</button>
+    </header>
+
+    <div class="sheet-body">
+      <p class="form-intro" id="dialogIntro">填写后会自动按考试时间排入时间表，并保存在当前浏览器中。</p>
+
+      <div class="ocr-import" id="ocrImport">
+        <div class="ocr-import-head">
+          <button class="btn btn--tinted ocr-trigger" type="button" id="ocrTrigger">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+            从图片识别
+          </button>
+          <span class="ocr-note">图片仅在本机识别，首次使用需联网加载中文模型；结果请核对后再添加。</span>
+        </div>
+        <input type="file" id="ocrFile" accept="image/jpeg,image/png,image/webp" hidden>
+        <div class="ocr-preview" id="ocrPreview" hidden>
+          <img id="ocrImage" alt="待识别的考试图片预览">
+          <div class="ocr-preview-meta">
+            <span class="ocr-status" id="ocrStatus" role="status" aria-live="polite"></span>
+            <button class="btn btn--plain ocr-btn" type="button" id="ocrCancel" hidden>取消识别</button>
+            <button class="btn btn--plain ocr-btn" type="button" id="ocrReset" hidden>移除图片</button>
+          </div>
+          <div class="ocr-progress" id="ocrProgress" hidden><span id="ocrProgressFill"></span></div>
+        </div>
+        <p class="ocr-result" id="ocrResult" hidden></p>
+      </div>
+
+      <div class="field-group" id="group-course">
+        <label class="field-label" for="courseInput">课程名称</label>
+        <input class="text-input" id="courseInput" name="course" type="text" maxlength="40" autocomplete="off" enterkeyhint="next" placeholder="例如：高等数学" required aria-required="true" aria-describedby="err-course">
+        <p class="field-error" id="err-course">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+          <span></span>
+        </p>
+      </div>
+
+      <div class="field-group" id="group-type">
+        <span class="field-label" id="formTypeLabel">考试类型</span>
+        <div class="segmented form-segmented" id="formType" role="group" aria-labelledby="formTypeLabel">
+          <span class="segmented-thumb" aria-hidden="true"></span>
+          <button type="button" data-value="闭卷" aria-pressed="true" tabindex="0">闭卷</button>
+          <button type="button" data-value="开卷" aria-pressed="false" tabindex="-1">开卷</button>
+          <button type="button" data-value="汇报" aria-pressed="false" tabindex="-1">汇报</button>
+        </div>
+      </div>
+
+      <div class="time-grid">
+        <div class="field-group field-group--date" id="group-date">
+          <label class="field-label" for="dateInput">考试日期</label>
+          <div class="date-field" id="dateField">
+            <input class="text-input" id="dateInput" name="date" type="date" required aria-required="true" aria-describedby="err-date">
+            <span class="date-display" aria-hidden="true"><span class="date-ph">年 / 月 / 日</span><span class="date-val" id="dateVal"></span></span>
+          </div>
+          <p class="field-error" id="err-date">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+            <span></span>
+          </p>
+        </div>
+
+        <div class="field-group" id="group-start">
+          <label class="field-label" for="startInput">开始时间</label>
+          <input class="text-input" id="startInput" name="start" type="time" required aria-required="true" aria-describedby="err-start">
+          <p class="field-error" id="err-start">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+            <span></span>
+          </p>
+        </div>
+
+        <div class="field-group" id="group-end">
+          <label class="field-label" for="endInput">结束时间 <span class="field-optional">（选填）</span></label>
+          <input class="text-input" id="endInput" name="end" type="time" aria-describedby="err-end">
+          <p class="field-error" id="err-end">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+            <span></span>
+          </p>
+        </div>
+      </div>
+
+      <div class="field-group" id="group-location">
+        <label class="field-label" for="locationInput">考试地点</label>
+        <input class="text-input" id="locationInput" name="location" type="text" maxlength="50" autocomplete="off" enterkeyhint="done" placeholder="例如：东区教学楼 A201" required aria-required="true" aria-describedby="err-location">
+        <p class="field-error" id="err-location">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+          <span></span>
+        </p>
+      </div>
+
+      <div class="extra-grid">
+        <div class="field-group" id="group-term">
+          <span class="field-label" id="termFieldLabel">学期</span>
+          <div class="term-field" id="termField" role="group" aria-labelledby="termFieldLabel" aria-describedby="err-term">
+            <select class="text-input term-part term-year" id="termYear" aria-label="学年" required aria-required="true"></select>
+            <select class="text-input term-part term-half" id="termHalf" aria-label="秋季或春季" required aria-required="true"></select>
+          </div>
+          <input type="hidden" id="termInput" name="term" value="">
+          <p class="field-error" id="err-term">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+            <span></span>
+          </p>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="notesInput">备注 <span class="field-optional">（选填）</span></label>
+          <input class="text-input" id="notesInput" name="notes" type="text" maxlength="100" autocomplete="off" placeholder="例如：开卷可带教材、计算器">
+        </div>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<!-- Delete confirmation dialog -->
+<dialog class="confirm-dialog" id="deleteDialog" aria-labelledby="deleteTitle" aria-describedby="deleteDesc">
+  <div class="confirm-card">
+    <div class="confirm-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+    </div>
+    <h2 class="confirm-title" id="deleteTitle">删除这场考试？</h2>
+    <p class="confirm-desc" id="deleteDesc"></p>
+    <div class="confirm-actions">
+      <button class="btn btn--tinted" type="button" id="cancelDeleteBtn">取消</button>
+      <button class="btn btn--danger" type="button" id="confirmDeleteBtn">删除</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Schedule conflict / duplicate dialog -->
+<dialog class="confirm-dialog" id="conflictDialog" aria-labelledby="conflictTitle" aria-describedby="conflictDesc">
+  <div class="confirm-card">
+    <div class="confirm-icon confirm-icon--warning" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
+    </div>
+    <h2 class="confirm-title" id="conflictTitle">考试时间冲突</h2>
+    <p class="confirm-desc" id="conflictDesc"></p>
+    <div class="confirm-actions">
+      <button class="btn btn--tinted" type="button" id="cancelConflictBtn">返回修改</button>
+      <button class="btn btn--prominent" type="button" id="confirmConflictBtn">仍然添加</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Import backup dialog -->
+<dialog class="confirm-dialog" id="backupDialog" aria-labelledby="backupDialogTitle" aria-describedby="backupDialogDesc">
+  <div class="confirm-card">
+    <div class="confirm-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    </div>
+    <h2 class="confirm-title" id="backupDialogTitle">导入备份</h2>
+    <p class="confirm-desc" id="backupDialogDesc"></p>
+    <div class="confirm-actions confirm-actions--stack">
+      <button class="btn btn--prominent" type="button" id="mergeBackupBtn">合并导入</button>
+      <button class="btn btn--tinted" type="button" id="overwriteBackupBtn">覆盖当前数据</button>
+      <button class="btn btn--plain" type="button" id="cancelBackupBtn">取消</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Bulk import dialog -->
+<dialog class="sheet-dialog" id="bulkDialog" aria-labelledby="bulkTitle">
+  <div class="sheet">
+    <header class="sheet-head">
+      <button class="btn btn--plain sheet-cancel" type="button" id="cancelBulkBtn">取消</button>
+      <h2 class="sheet-title" id="bulkTitle">批量导入</h2>
+      <button class="btn btn--prominent sheet-submit" type="button" id="bulkImportBtn" disabled>导入</button>
+    </header>
+    <div class="sheet-body">
+      <p class="form-intro" id="bulkIntro">粘贴 CSV / 表格文本（每行一场考试），或读取 .csv / .txt / .ics 文件。列顺序不限，支持：课程、日期、开始时间、结束时间、地点、类型、学期、备注。</p>
+      <textarea class="bulk-text" id="bulkText" rows="5" spellcheck="false" placeholder="示例：&#10;示例课程乙,2027-01-07,19:00,21:00,示例楼 202,闭卷,2026-2027 秋,可带计算器"></textarea>
+      <div class="bulk-file-row" id="bulkFileRow">
+        <button class="btn btn--tinted" type="button" id="bulkFileBtn">读取 .csv / .txt / .ics 文件</button>
+        <input type="file" id="bulkFileInput" accept=".csv,.txt,.ics,text/csv,text/plain,text/calendar" hidden>
+      </div>
+      <p class="bulk-summary" id="bulkSummary" role="status" aria-live="polite"></p>
+      <ul class="bulk-list" id="bulkList"></ul>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+  <span id="toastText"></span>
+  <button class="toast-action" type="button" id="toastAction" hidden></button>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------------- Constants & initial exam data ---------------- */
+  const APP_VERSION = '1.0.0';
+  const STORAGE_KEY = 'final-exam-schedule-v2';
+  const LEGACY_STORAGE_KEY = 'final-exam-schedule-v1';
+  const LEGACY_SEED_IDS = ['seed-math', 'seed-english', 'seed-ds', 'seed-linear', 'seed-marx', 'seed-se'];
+  const TYPES = ['开卷', '闭卷', '汇报'];
+  const TYPES_ORDER = ['闭卷', '开卷', '汇报'];
+  const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+  // Sample data shown on first launch — fictional courses so forks never inherit real exam details.
+  const DEFAULT_EXAMS = [
+    { id: 'sample-a', course: '示例课程甲', datetime: '2027-01-05T19:00', endTime: '21:00', location: '示例楼 101', type: '闭卷', term: '2026-2027 秋' },
+    { id: 'sample-b', course: '示例课程乙', datetime: '2027-01-07T19:00', endTime: '21:00', location: '示例楼 202', type: '闭卷', term: '2026-2027 秋' },
+    { id: 'sample-c', course: '示例课程丙', datetime: '2027-01-08T19:00', endTime: '21:00', location: '示例楼 303', type: '开卷', term: '2026-2027 秋' }
+  ];
+
+  /* ---------------- Small helpers ---------------- */
+  const $ = (selector, root) => (root || document).querySelector(selector);
+  const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
+
+  const ICON_PATHS = {
+    clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+    pin: '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+    trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
+    pencil: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>',
+    circle: '<circle cx="12" cy="12" r="9"/>',
+    checkCircle: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+    lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    calendarPlus: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="M12 14v4"/><path d="M10 16h4"/>',
+    search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+    chevronLeft: '<path d="m15 18-6-6 6-6"/>',
+    chevronRight: '<path d="m9 18 6-6-6-6"/>',
+    note: '<path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h10"/>'
+  };
+
+  function icon(name, className) {
+    return '<svg' + (className ? ' class="' + className + '"' : '') + ' viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON_PATHS[name] + '</svg>';
+  }
+
+  function esc(value) {
+    return String(value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function parseLocal(iso) {
+    const parts = iso.split('T');
+    const d = parts[0].split('-').map(Number);
+    const t = parts[1].split(':').map(Number);
+    return new Date(d[0], d[1] - 1, d[2], t[0], t[1], 0, 0);
+  }
+
+  function isValidExam(exam) {
+    if (!exam || typeof exam !== 'object') return false;
+    if (typeof exam.course !== 'string' || !exam.course.trim()) return false;
+    if (typeof exam.location !== 'string' || !exam.location.trim()) return false;
+    if (!TYPES.includes(exam.type)) return false;
+    if (typeof exam.datetime !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(exam.datetime)) return false;
+    const parsed = parseLocal(exam.datetime);
+    if (isNaN(parsed.getTime())) return false;
+    if (exam.endTime && !/^\d{2}:\d{2}$/.test(exam.endTime)) return false;
+    return true;
+  }
+
+  function termForDate(date) {
+    const y = date.getFullYear();
+    const m = date.getMonth() + 1;
+    if (m >= 8) return y + '-' + (y + 1) + ' 秋';
+    if (m === 1) return (y - 1) + '-' + y + ' 秋';
+    return (y - 1) + '-' + y + ' 春';
+  }
+
+  // Term values stay in the canonical "2026-2027 秋" form; the form edits them as two selects.
+  function parseTermValue(value) {
+    const m = String(value || '').trim().match(/^(\d{4})\s*[-–—~～至]\s*(\d{4})\s*(.*)$/);
+    if (!m) return null;
+    return { year: m[1], half: (m[3] || '').trim() };
+  }
+  function termYearLabel(year) { return year + '-' + (Number(year) + 1); }
+  function termHalfLabel(half) {
+    if (half === '秋') return '秋季';
+    if (half === '春') return '春季';
+    return half || '学期';
+  }
+  function composeTerm(year, half) {
+    if (!year || !half) return '';
+    return termYearLabel(year) + ' ' + half;
+  }
+
+  function normalizeExam(exam) {
+    if (!isValidExam(exam)) return null;
+    const rawTerm = typeof exam.term === 'string' ? exam.term.trim() : '';
+    return {
+      id: typeof exam.id === 'string' && exam.id ? exam.id : makeId(),
+      course: exam.course.trim().slice(0, 40),
+      datetime: exam.datetime,
+      endTime: exam.endTime || '',
+      location: exam.location.trim().slice(0, 50),
+      type: exam.type,
+      status: exam.status === 'completed' ? 'completed' : 'pending',
+      manual: exam.manual === true,
+      locked: exam.locked === true,
+      term: (rawTerm || termForDate(parseLocal(exam.datetime))).slice(0, 24),
+      notes: typeof exam.notes === 'string' ? exam.notes.trim().slice(0, 100) : ''
+    };
+  }
+
+  function makeId() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+    return 'exam-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  }
+
+  /* ---------------- State ---------------- */
+  const state = {
+    exams: [],
+    query: '',
+    activeType: '全部',
+    activeStatus: '全部',
+    activeTerm: '全部',
+    calYear: new Date().getFullYear(),
+    calMonth: new Date().getMonth()
+  };
+  let formType = '闭卷';
+  let editingId = null;
+  let pendingDeleteId = null;
+  let toastTimer = null;
+
+  function sortExams() {
+    state.exams.sort(function (a, b) {
+      const diff = parseLocal(a.datetime).getTime() - parseLocal(b.datetime).getTime();
+      if (diff !== 0) return diff;
+      return a.course.localeCompare(b.course, 'zh-CN');
+    });
+  }
+
+  function cloneDefaultExams() {
+    return DEFAULT_EXAMS.map(function (e) { return normalizeExam(Object.assign({}, e)); }).filter(Boolean);
+  }
+
+  function loadLegacyExtras() {
+    try {
+      const raw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (raw === null) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      // Drop the previous six demo entries; keep only exams the user added themselves.
+      return parsed
+        .filter(function (exam) { return exam && !LEGACY_SEED_IDS.includes(exam.id); })
+        .map(normalizeExam)
+        .filter(Boolean);
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function loadExams() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw !== null) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.map(normalizeExam).filter(Boolean);
+      }
+    } catch (err) { /* fall through to the initial data */ }
+    // First run on v2: the three real exams, plus any self-added entries carried over from v1.
+    return cloneDefaultExams().concat(loadLegacyExtras());
+  }
+
+  function saveExams() {
+    try {
+      const payload = state.exams.map(function (exam) {
+        return Object.assign({ locked: false }, exam);
+      });
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch (err) { /* storage unavailable: keep working in memory */ }
+  }
+
+  // Any mutation of state.exams goes through here: keep sort order, fold due exams into
+  // the locked "completed" state, then persist. Callers re-render afterwards.
+  function persistExams() {
+    sortExams();
+    syncAutoCompletion(false);
+    saveExams();
+  }
+
+  /* ---------------- Date formatting ---------------- */
+  function dateKeyOf(iso) { return iso.slice(0, 10); }
+
+  function dateParts(key) {
+    const p = key.split('-').map(Number);
+    return { y: p[0], m: p[1], d: p[2] };
+  }
+
+  function weekdayOfKey(key) {
+    const p = dateParts(key);
+    return WEEKDAYS[new Date(p.y, p.m - 1, p.d).getDay()];
+  }
+
+  function formatDate(key) {
+    const p = dateParts(key);
+    return p.y + '年' + p.m + '月' + p.d + '日';
+  }
+
+  function formatFullTime(exam) {
+    const p = dateParts(dateKeyOf(exam.datetime));
+    const t = exam.datetime.slice(11);
+    return p.y + '年' + p.m + '月' + p.d + '日 ' + t + (exam.endTime ? '–' + exam.endTime : '');
+  }
+
+  function examEnd(exam) {
+    const start = parseLocal(exam.datetime);
+    if (!exam.endTime) return start;
+    const t = exam.endTime.split(':').map(Number);
+    return new Date(start.getFullYear(), start.getMonth(), start.getDate(), t[0], t[1], 0, 0);
+  }
+
+  function startOfDay(date) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  }
+
+  function shortName(name) {
+    return name.length > 16 ? name.slice(0, 16) + '…' : name;
+  }
+
+  /* ---------------- Query matching ---------------- */
+  function tokenize(query) {
+    return String(query).toLowerCase().split(/\s+/).filter(Boolean);
+  }
+
+  function examMatches(exam, tokens) {
+    if (!tokens.length) return true;
+    const haystack = (exam.course + ' ' + exam.type).toLowerCase();
+    return tokens.every(function (token) { return haystack.indexOf(token) !== -1; });
+  }
+
+  function getVisibleExams() {
+    const tokens = tokenize(state.query);
+    return state.exams.filter(function (exam) {
+      if (state.activeTerm !== '全部' && (exam.term || '') !== state.activeTerm) return false;
+      if (state.activeType !== '全部' && exam.type !== state.activeType) return false;
+      if (state.activeStatus !== '全部') {
+        const isDone = exam.status === 'completed';
+        if (state.activeStatus === '已完成' && !isDone) return false;
+        if (state.activeStatus === '未完成' && isDone) return false;
+      }
+      return examMatches(exam, tokens);
+    });
+  }
+
+  function isFiltering() {
+    return state.query.trim() !== '' || state.activeType !== '全部' || state.activeStatus !== '全部' || state.activeTerm !== '全部';
+  }
+
+  /* ---------------- Templates ---------------- */
+  function examCardTemplate(exam) {
+    const done = exam.status === 'completed';
+    const locked = exam.locked === true;
+    const statusTarget = done ? 'pending' : 'completed';
+    const statusAction = locked ? '已结束，状态已锁定为已完成' : (done ? '标记为未完成' : '标记为已完成');
+    const statusText = done ? '已完成' : '未完成';
+    return '' +
+      '<article class="exam-card' + (done ? ' is-completed' : '') + '" data-id="' + esc(exam.id) + '">' +
+        '<div class="exam-head">' +
+          '<h3 class="exam-course">' + esc(exam.course) + '</h3>' +
+          '<span class="type-badge"><span class="type-dot" data-type="' + exam.type + '" aria-hidden="true"></span>' + exam.type + '</span>' +
+          '<div class="card-actions">' +
+            '<button type="button" class="icon-btn edit-btn" data-action="edit" data-id="' + esc(exam.id) + '" aria-label="修改考试：' + esc(exam.course) + '" title="修改考试">' + icon('pencil') + '</button>' +
+            '<button type="button" class="icon-btn delete-btn" data-action="delete" data-id="' + esc(exam.id) + '" aria-label="删除考试：' + esc(exam.course) + '" title="删除考试">' + icon('trash') + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="exam-info">' +
+          '<p class="exam-when">' + icon('clock', 'exam-icon') +
+            '<time datetime="' + exam.datetime + '"><span class="visually-hidden">考试时间：</span>' + formatFullTime(exam) + '</time>' +
+          '</p>' +
+          '<p class="exam-where">' + icon('pin', 'exam-icon') +
+            '<span><span class="visually-hidden">考试地点：</span>' + esc(exam.location) + '</span>' +
+          '</p>' +
+          (exam.notes ? '<p class="exam-notes">' + icon('note', 'exam-icon') +
+            '<span><span class="visually-hidden">备注：</span>' + esc(exam.notes) + '</span>' +
+          '</p>' : '') +
+        '</div>' +
+        '<div class="exam-foot">' +
+          '<button type="button" class="status-toggle' + (done ? ' is-completed' : '') + (locked ? ' is-locked' : '') + '" data-action="set-status" data-target="' + statusTarget + '" data-id="' + esc(exam.id) + '"' + (locked ? ' disabled aria-disabled="true"' : '') + ' aria-label="' + statusAction + '：' + esc(exam.course) + '" title="' + statusAction + '：' + esc(exam.course) + '">' +
+            icon(locked ? 'lock' : done ? 'checkCircle' : 'circle') +
+            '<span>' + statusText + '</span>' +
+          '</button>' +
+        '</div>' +
+      '</article>';
+  }
+
+  function dayTemplate(key, exams) {
+    const p = dateParts(key);
+    const wd = weekdayOfKey(key);
+    const headingId = 'day-' + key;
+    return '' +
+      '<section class="day-group" data-date="' + key + '" aria-labelledby="' + headingId + '">' +
+        '<div class="day-rail">' +
+          '<span class="day-num" aria-hidden="true">' + pad2(p.d) + '</span>' +
+          '<h2 class="day-label" id="' + headingId + '" tabindex="-1">' +
+            '<span aria-hidden="true">' + p.m + '月</span>' +
+            '<span aria-hidden="true">' + wd + '</span>' +
+            '<span class="visually-hidden">' + p.y + '年' + p.m + '月' + p.d + '日 ' + wd + '，' + exams.length + ' 场考试</span>' +
+          '</h2>' +
+          '<span class="day-count" aria-hidden="true">' + exams.length + ' 场</span>' +
+        '</div>' +
+        '<div class="day-stack">' + exams.map(examCardTemplate).join('') + '</div>' +
+      '</section>';
+  }
+
+  function emptyStateTemplate() {
+    if (state.exams.length === 0) {
+      return '' +
+        '<div class="empty-state">' +
+          '<span class="empty-icon" aria-hidden="true">' + icon('calendarPlus') + '</span>' +
+          '<h2 class="empty-title">还没有考试安排</h2>' +
+          '<p class="empty-text">添加第一场考试，时间表会自动按日期排好。</p>' +
+          '<button class="btn btn--tinted" type="button" data-action="add">' + icon('calendarPlus') + '添加第一场考试</button>' +
+        '</div>';
+    }
+    return '' +
+      '<div class="empty-state">' +
+        '<span class="empty-icon" aria-hidden="true">' + icon('search') + '</span>' +
+        '<h2 class="empty-title">没有找到相关考试</h2>' +
+        '<p class="empty-text">没有符合当前搜索或筛选条件的考试，试试其他课程名称或考试类型。</p>' +
+        '<button class="btn btn--tinted" type="button" data-action="reset-filters">清除搜索和筛选</button>' +
+      '</div>';
+  }
+
+  /* ---------------- Renderers ---------------- */
+  const listEl = $('#examList');
+  const resultSummaryEl = $('#resultSummary');
+  const activeChipsEl = $('#activeChips');
+  const pageSummaryEl = $('#pageSummary');
+  const legendEl = $('#legend');
+  const calGridEl = $('#calGrid');
+  const calTitleEl = $('#calTitle');
+  const nextContentEl = $('#nextContent');
+  const termSelect = $('#termSelect');
+  const statsLineEl = $('#statsLine');
+  const printMetaEl = $('#printMeta');
+  let lastTermOptions = '';
+
+  function allTerms() {
+    const terms = [];
+    state.exams.forEach(function (exam) {
+      const t = (exam.term || '').trim();
+      if (t && !terms.includes(t)) terms.push(t);
+    });
+    return terms.sort(function (a, b) { return b.localeCompare(a, 'zh-CN'); });
+  }
+
+  function termScopedExams() {
+    if (state.activeTerm === '全部') return state.exams;
+    return state.exams.filter(function (exam) { return (exam.term || '') === state.activeTerm; });
+  }
+
+  function renderTermSwitcher() {
+    const terms = allTerms();
+    if (state.activeTerm !== '全部' && !terms.includes(state.activeTerm)) state.activeTerm = '全部';
+    const sig = terms.join('\u0001');
+    if (sig !== lastTermOptions) {
+      lastTermOptions = sig;
+      termSelect.innerHTML = '<option value="全部">全部学期</option>' + terms.map(function (t) {
+        return '<option value="' + esc(t) + '">' + esc(t) + '</option>';
+      }).join('');
+    }
+    termSelect.value = state.activeTerm;
+  }
+
+  function renderStats() {
+    const visible = getVisibleExams();
+    if (!visible.length) {
+      statsLineEl.hidden = true;
+      statsLineEl.innerHTML = '';
+      return;
+    }
+    const done = visible.filter(function (e) { return e.status === 'completed'; }).length;
+    const pending = visible.length - done;
+    const counts = { '闭卷': 0, '开卷': 0, '汇报': 0 };
+    visible.forEach(function (e) { counts[e.type] = (counts[e.type] || 0) + 1; });
+    statsLineEl.hidden = false;
+    statsLineEl.innerHTML = '<span>已完成 <strong>' + done + '</strong></span>' +
+      '<span>未完成 <strong>' + pending + '</strong></span>' +
+      TYPES_ORDER.map(function (t) { return '<span>' + t + ' <strong>' + counts[t] + '</strong></span>'; }).join('');
+  }
+
+  function renderList() {
+    const visible = getVisibleExams();
+    if (!visible.length) {
+      listEl.innerHTML = emptyStateTemplate();
+      return;
+    }
+    const groups = [];
+    visible.forEach(function (exam) {
+      const key = dateKeyOf(exam.datetime);
+      const last = groups[groups.length - 1];
+      if (last && last.key === key) last.exams.push(exam);
+      else groups.push({ key: key, exams: [exam] });
+    });
+    listEl.innerHTML = groups.map(function (g) { return dayTemplate(g.key, g.exams); }).join('');
+  }
+
+  function renderSummary() {
+    renderTermSwitcher();
+    renderStats();
+    const total = state.exams.length;
+    const visibleCount = getVisibleExams().length;
+    resultSummaryEl.textContent = isFiltering()
+      ? '找到 ' + visibleCount + ' 场考试 · 共 ' + total + ' 场'
+      : '共 ' + total + ' 场考试';
+
+    const chips = [];
+    if (state.query.trim()) chips.push({ key: 'query', label: '搜索：' + state.query.trim() });
+    if (state.activeTerm !== '全部') chips.push({ key: 'term', label: state.activeTerm });
+    if (state.activeType !== '全部') chips.push({ key: 'type', label: state.activeType });
+    if (state.activeStatus !== '全部') chips.push({ key: 'status', label: state.activeStatus });
+    activeChipsEl.innerHTML = chips.map(function (chip) {
+      return '<button class="filter-chip" type="button" data-chip="' + chip.key + '" aria-label="移除筛选条件 ' + esc(chip.label) + '">' +
+        esc(chip.label) +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>' +
+        '</button>';
+    }).join('');
+
+    const metaParts = [];
+    if (state.activeTerm !== '全部') metaParts.push('学期：' + state.activeTerm);
+    if (isFiltering()) metaParts.push('当前显示 ' + visibleCount + ' 场 / 共 ' + total + ' 场');
+    printMetaEl.textContent = metaParts.join(' · ');
+
+    if (total === 0) {
+      pageSummaryEl.textContent = '还没有安排考试，添加第一场开始规划。';
+      return;
+    }
+    const sorted = state.exams.slice().sort(function (a, b) { return parseLocal(a.datetime) - parseLocal(b.datetime); });
+    const firstKey = dateKeyOf(sorted[0].datetime);
+    const lastKey = dateKeyOf(sorted[sorted.length - 1].datetime);
+    const first = dateParts(firstKey);
+    const last = dateParts(lastKey);
+    let range;
+    if (total === 1) {
+      range = formatDate(firstKey);
+    } else if (first.y === last.y) {
+      range = first.y + '年' + first.m + '月' + first.d + '日 – ' + last.m + '月' + last.d + '日';
+    } else {
+      range = formatDate(firstKey) + ' – ' + formatDate(lastKey);
+    }
+    pageSummaryEl.textContent = total + ' 场考试 · ' + range;
+  }
+
+  function findNextExam() {
+    const now = new Date();
+    const sorted = state.exams.slice()
+      .filter(function (exam) { return exam.status !== 'completed'; })
+      .sort(function (a, b) { return parseLocal(a.datetime) - parseLocal(b.datetime); });
+    // An exam in progress takes priority over the next upcoming one.
+    const ongoing = sorted.find(function (exam) {
+      return parseLocal(exam.datetime).getTime() <= now.getTime() && examEnd(exam).getTime() > now.getTime();
+    });
+    if (ongoing) return { exam: ongoing, ongoing: true };
+    const upcoming = sorted.find(function (exam) { return parseLocal(exam.datetime).getTime() >= now.getTime(); });
+    if (upcoming) return { exam: upcoming, ongoing: false };
+    return null;
+  }
+
+  function countdownLabel(exam) {
+    const now = new Date();
+    const start = parseLocal(exam.datetime);
+    const dayDiff = Math.round((startOfDay(start).getTime() - startOfDay(now).getTime()) / 86400000);
+    if (dayDiff <= 0) return '今天';
+    if (dayDiff === 1) return '明天';
+    return dayDiff + ' 天后';
+  }
+
+  function renderNext() {
+    const next = findNextExam();
+    if (!next) {
+      nextContentEl.innerHTML = '<p class="next-empty"><strong>暂无后续考试</strong>已安排的考试都已结束，或还没有添加考试。</p>';
+      return;
+    }
+    const exam = next.exam;
+    const pill = next.ongoing ? '进行中' : countdownLabel(exam);
+    nextContentEl.innerHTML = '' +
+      '<h3 class="next-course">' + esc(exam.course) + '</h3>' +
+      '<p class="next-row next-row--when">' + icon('clock') + '<time datetime="' + exam.datetime + '">' + formatFullTime(exam) + '</time></p>' +
+      '<p class="next-row next-row--where">' + icon('pin') + '<span>' + esc(exam.location) + '</span></p>' +
+      '<div class="next-foot">' +
+        '<span class="type-badge"><span class="type-dot" data-type="' + exam.type + '" aria-hidden="true"></span>' + exam.type + '</span>' +
+        '<span class="countdown">' + pill + '</span>' +
+      '</div>';
+  }
+
+  function renderLegend() {
+    const counts = { '闭卷': 0, '开卷': 0, '汇报': 0 };
+    termScopedExams().forEach(function (exam) { counts[exam.type] = (counts[exam.type] || 0) + 1; });
+    legendEl.innerHTML = TYPES_ORDER.map(function (type) {
+      return '<span class="legend-item" role="listitem"><span class="legend-swatch" data-type="' + type + '" aria-hidden="true"></span>' + type + ' <span class="legend-count">' + counts[type] + '</span></span>';
+    }).join('');
+  }
+
+  /* Calendar helpers (sidebar month grid) */
+  const CAL_MINUTES_MAX = 24 * 60;
+  const CAL_DEFAULT_DURATION = 45;  // minutes when an exam has no end time
+
+  function calMinutes(hhmm) {
+    const p = String(hhmm || '').split(':').map(Number);
+    return (p[0] || 0) * 60 + (p[1] || 0);
+  }
+  function calExamRange(exam) {
+    const start = calMinutes(exam.datetime.slice(11, 16));
+    let end = start + CAL_DEFAULT_DURATION;
+    if (exam.endTime) {
+      const e = calMinutes(exam.endTime);
+      if (e > start) end = e;
+    }
+    return { start: start, end: Math.min(CAL_MINUTES_MAX, end) };
+  }
+
+  function renderCalendar() {
+    const y = state.calYear;
+    const m = state.calMonth;
+    calTitleEl.textContent = y + '年' + (m + 1) + '月';
+    calGridEl.setAttribute('aria-label', y + '年' + (m + 1) + '月有考试的日期');
+
+    const examMap = new Map();
+    termScopedExams().forEach(function (exam) {
+      const key = dateKeyOf(exam.datetime);
+      const p = dateParts(key);
+      if (p.y !== y || p.m !== m + 1) return;
+      if (!examMap.has(key)) examMap.set(key, []);
+      examMap.get(key).push(exam);
+    });
+    examMap.forEach(function (list) {
+      list.sort(function (a, b) { return calMinutes(a.datetime.slice(11, 16)) - calMinutes(b.datetime.slice(11, 16)) || a.course.localeCompare(b.course, 'zh-CN'); });
+    });
+
+    const firstWeekday = (new Date(y, m, 1).getDay() + 6) % 7; // Monday = 0
+    const daysInMonth = new Date(y, m + 1, 0).getDate();
+    const now = new Date();
+    const cells = [];
+
+    for (let i = 0; i < firstWeekday; i++) cells.push('<span class="cal-cell" aria-hidden="true"></span>');
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const key = y + '-' + pad2(m + 1) + '-' + pad2(d);
+      const list = examMap.get(key);
+      const isToday = now.getFullYear() === y && now.getMonth() === m && now.getDate() === d;
+      if (list && list.length) {
+        const wd = weekdayOfKey(key);
+        const typeText = TYPES_ORDER.filter(function (t) { return list.some(function (e) { return e.type === t; }); }).join('、');
+        const label = formatDate(key) + ' ' + wd + '，' + list.length + ' 场考试（' + typeText + '）';
+        // Up to 3 stacked bars per cell; extra exams fold into a "+N" chip.
+        const shown = list.slice(0, 3);
+        const bars = shown.map(function (e) {
+          // bar width encodes duration relative to the longest exam that day (min 45 min so short exams stay visible)
+          const r = calExamRange(e);
+          const longest = Math.max.apply(null, list.map(function (x) { return calExamRange(x).end - calExamRange(x).start; }));
+          const pct = Math.max(30, Math.round(((r.end - r.start) / Math.max(45, longest)) * 100));
+          return '<span class="cal-bar' + (e.status === 'completed' ? ' is-done' : '') + '" data-type="' + esc(e.type) + '" style="width:' + pct + '%" aria-hidden="true"></span>';
+        }).join('');
+        const more = list.length > 3 ? '<span class="cal-more" aria-hidden="true">+' + (list.length - 3) + '</span>' : '';
+        cells.push(
+          '<button type="button" class="cal-cell has-exam' + (isToday ? ' is-today' : '') + '" data-cal-date="' + key + '" aria-label="' + label + '" title="' + label + '">' +
+            '<span class="cal-daynum">' + d + '</span>' +
+            '<span class="cal-stack" aria-hidden="true">' + bars + '</span>' + more +
+          '</button>'
+        );
+      } else {
+        cells.push('<span class="cal-cell' + (isToday ? ' is-today' : '') + '"' + (isToday ? ' aria-label="今天，' + (m + 1) + '月' + d + '日"' : ' aria-hidden="true"') + '><span class="cal-daynum">' + d + '</span></span>');
+      }
+    }
+    calGridEl.innerHTML = cells.join('');
+  }
+
+  function renderAll() {
+    sortExams();
+    renderTermSwitcher();
+    updateFilterTrigger();
+    renderList();
+    renderSummary();
+    renderNext();
+    renderLegend();
+    renderCalendar();
+    updateTitleCountdown();
+    syncReminders();
+    scheduleReminderTimer();
+  }
+
+  /* ---------------- Search & filter ---------------- */
+  const searchInput = $('#searchInput');
+  const searchClear = $('#searchClear');
+  const typeFilter = $('#typeFilter');
+  const statusFilter = $('#statusFilter');
+  const filterTrigger = $('#filterTrigger');
+  const filterBadge = $('#filterBadge');
+  const filterPanel = $('#filterPanel');
+  const filterBackdrop = $('#filterBackdrop');
+  const filterClose = $('#filterClose');
+  const filterClear = $('#filterClear');
+  const filterDone = $('#filterDone');
+  const filterActive = $('#filterActive');
+
+  function updateSearchClear() {
+    searchClear.hidden = searchInput.value.length === 0;
+  }
+
+  function updateFilterTrigger() {
+    const active = [];
+    if (state.activeTerm !== '全部') active.push(state.activeTerm);
+    if (state.activeType !== '全部') active.push(state.activeType);
+    if (state.activeStatus !== '全部') active.push(state.activeStatus);
+    filterBadge.hidden = active.length === 0;
+    filterBadge.textContent = active.length ? String(active.length) : '';
+    filterTrigger.classList.toggle('is-active', active.length > 0);
+    filterTrigger.setAttribute('aria-label', active.length ? '筛选（已启用 ' + active.length + ' 项条件）' : '筛选');
+    filterActive.textContent = active.length ? '已选：' + active.join(' · ') : '未设置筛选条件';
+  }
+
+  function applyFilters() {
+    renderTermSwitcher();
+    updateSearchClear();
+    updateFilterTrigger();
+    renderList();
+    renderSummary();
+  }
+
+  function clearSearch() {
+    searchInput.value = '';
+    state.query = '';
+    applyFilters();
+  }
+
+  // Clears search + all three filter conditions in place. Callers decide whether to re-render or close the panel.
+  function clearFilterState() {
+    searchInput.value = '';
+    state.query = '';
+    state.activeType = '全部';
+    state.activeStatus = '全部';
+    state.activeTerm = '全部';
+    setSegmentedValue(typeFilter, '全部');
+    setSegmentedValue(statusFilter, '全部');
+    updateSearchClear();
+  }
+
+  function resetFilters() {
+    clearFilterState();
+    closeFilterPanel(false);
+    applyFilters();
+    renderLegend();
+    renderCalendar();
+  }
+
+  function openFilterPanel() {
+    if (!filterPanel.hidden) return;
+    filterPanel.hidden = false;
+    filterBackdrop.hidden = false;
+    filterTrigger.setAttribute('aria-expanded', 'true');
+    syncModalClass();
+    const selected = $$('button', statusFilter).find(function (btn) {
+      return btn.getAttribute('aria-pressed') === 'true';
+    });
+    if (selected) selected.focus();
+  }
+
+  function closeFilterPanel(returnFocus) {
+    if (filterPanel.hidden) return;
+    filterPanel.hidden = true;
+    filterBackdrop.hidden = true;
+    filterTrigger.setAttribute('aria-expanded', 'false');
+    syncModalClass();
+    if (returnFocus) filterTrigger.focus();
+  }
+
+  function bindSegmented(el, onChange) {
+    const buttons = $$('button', el);
+    function select(btn, viaKeyboard) {
+      setSegmentedValue(el, btn.dataset.value);
+      onChange(btn.dataset.value, viaKeyboard);
+    }
+    el.addEventListener('click', function (event) {
+      const btn = event.target.closest('button');
+      if (!btn || !el.contains(btn)) return;
+      select(btn, false);
+    });
+    el.addEventListener('keydown', function (event) {
+      const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+      if (!keys.includes(event.key)) return;
+      const current = buttons.indexOf(document.activeElement);
+      if (current === -1) return;
+      event.preventDefault();
+      let nextIndex = current;
+      if (event.key === 'ArrowLeft') nextIndex = (current - 1 + buttons.length) % buttons.length;
+      if (event.key === 'ArrowRight') nextIndex = (current + 1) % buttons.length;
+      if (event.key === 'Home') nextIndex = 0;
+      if (event.key === 'End') nextIndex = buttons.length - 1;
+      buttons[nextIndex].focus();
+      select(buttons[nextIndex], true);
+    });
+  }
+
+  function setSegmentedValue(el, value) {
+    let selectedIndex = 0;
+    $$('button', el).forEach(function (btn, index) {
+      const selected = btn.dataset.value === value;
+      btn.setAttribute('aria-pressed', String(selected));
+      btn.tabIndex = selected ? 0 : -1;
+      if (selected) selectedIndex = index;
+    });
+    el.style.setProperty('--seg-index', String(selectedIndex));
+  }
+
+  searchInput.addEventListener('input', function () {
+    state.query = searchInput.value;
+    applyFilters();
+  });
+  searchInput.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && searchInput.value !== '') {
+      event.preventDefault();
+      clearSearch();
+    }
+  });
+  searchClear.addEventListener('click', function () {
+    clearSearch();
+    searchInput.focus();
+  });
+
+  bindSegmented(typeFilter, function (value) {
+    state.activeType = value;
+    applyFilters();
+  });
+
+  bindSegmented(statusFilter, function (value) {
+    state.activeStatus = value;
+    applyFilters();
+  });
+
+  filterTrigger.addEventListener('click', function () {
+    if (filterPanel.hidden) openFilterPanel();
+    else closeFilterPanel(true);
+  });
+  filterClose.addEventListener('click', function () { closeFilterPanel(true); });
+  filterBackdrop.addEventListener('click', function () { closeFilterPanel(true); });
+  filterClear.addEventListener('click', function () {
+    resetFilters();
+    openFilterPanel();
+  });
+  filterDone.addEventListener('click', function () { closeFilterPanel(true); });
+  document.addEventListener('click', function (event) {
+    if (filterPanel.hidden) return;
+    if (filterTrigger.contains(event.target) || filterPanel.contains(event.target)) return;
+    closeFilterPanel(false);
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !filterPanel.hidden) {
+      event.preventDefault();
+      closeFilterPanel(true);
+    }
+  });
+  activeChipsEl.addEventListener('click', function (event) {
+    const btn = event.target.closest('[data-chip]');
+    if (!btn) return;
+    const key = btn.dataset.chip;
+    if (key === 'query') {
+      clearSearch();
+    } else if (key === 'term') {
+      state.activeTerm = '全部';
+      renderTermSwitcher();
+      applyFilters();
+      renderLegend();
+      renderCalendar();
+    } else if (key === 'type') {
+      state.activeType = '全部';
+      setSegmentedValue(typeFilter, '全部');
+      applyFilters();
+    } else if (key === 'status') {
+      state.activeStatus = '全部';
+      setSegmentedValue(statusFilter, '全部');
+      applyFilters();
+    }
+  });
+
+  termSelect.addEventListener('change', function () {
+    state.activeTerm = termSelect.value || '全部';
+    if (state.activeTerm !== '全部') {
+      const scoped = termScopedExams().slice().sort(function (a, b) { return parseLocal(a.datetime) - parseLocal(b.datetime); });
+      if (scoped.length) {
+        const first = parseLocal(scoped[0].datetime);
+        state.calYear = first.getFullYear();
+        state.calMonth = first.getMonth();
+      }
+    }
+    applyFilters();
+    renderLegend();
+    renderCalendar();
+  });
+
+  /* ---------------- Calendar navigation ---------------- */
+  $('#calPrev').addEventListener('click', function () {
+    state.calMonth -= 1;
+    if (state.calMonth < 0) { state.calMonth = 11; state.calYear -= 1; }
+    renderCalendar();
+  });
+  $('#calNext').addEventListener('click', function () {
+    state.calMonth += 1;
+    if (state.calMonth > 11) { state.calMonth = 0; state.calYear += 1; }
+    renderCalendar();
+  });
+
+  calGridEl.addEventListener('click', function (event) {
+    const btn = event.target.closest('button[data-cal-date]');
+    if (!btn) return;
+    scrollToDate(btn.dataset.calDate, true);
+  });
+
+
+  function scrollToDate(key, moveFocus) {
+    let group = listEl.querySelector('.day-group[data-date="' + key + '"]');
+    if (!group) {
+      resetFilters();
+      group = listEl.querySelector('.day-group[data-date="' + key + '"]');
+    }
+    if (!group) return;
+    group.classList.add('is-flash');
+    window.setTimeout(function () { group.classList.remove('is-flash'); }, 1800);
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    group.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    if (moveFocus) {
+      const heading = group.querySelector('.day-label');
+      if (heading) heading.focus({ preventScroll: true });
+    }
+  }
+
+  /* ---------------- List actions ---------------- */
+  listEl.addEventListener('click', function (event) {
+    const actionEl = event.target.closest('[data-action]');
+    if (!actionEl) return;
+    const action = actionEl.dataset.action;
+    if (action === 'set-status') {
+      setExamStatus(actionEl.dataset.id, actionEl.dataset.target);
+    } else if (action === 'edit') {
+      openEditDialog(actionEl.dataset.id);
+    } else if (action === 'delete') {
+      openDeleteDialog(actionEl.dataset.id);
+    } else if (action === 'add') {
+      openAddDialog();
+    } else if (action === 'reset-filters') {
+      resetFilters();
+      searchInput.focus();
+    }
+  });
+
+  /* ---------------- Add / edit dialog ---------------- */
+  const examDialog = $('#examDialog');
+  const examForm = $('#examForm');
+  const dialogTitle = $('#dialogTitle');
+  const dialogSubmit = $('#dialogSubmit');
+  const dialogIntro = $('#dialogIntro');
+  const openAddBtn = $('#openAddBtn');
+  const cancelAddBtn = $('#cancelAddBtn');
+  const formTypeEl = $('#formType');
+  const courseInput = $('#courseInput');
+  const dateInput = $('#dateInput');
+  const startInput = $('#startInput');
+  const endInput = $('#endInput');
+  const locationInput = $('#locationInput');
+  const termInput = $('#termInput');
+  const termYearSel = $('#termYear');
+  const termHalfSel = $('#termHalf');
+  const notesInput = $('#notesInput');
+
+  function syncModalClass() {
+    document.documentElement.classList.toggle('dialog-open', !!document.querySelector('dialog[open]') || !filterPanel.hidden);
+  }
+
+  function setFieldError(input, message, ctx) {
+    const group = input.closest('.field-group');
+    group.classList.add('has-error');
+    // A hidden input cannot show aria-invalid or take focus: flag its visible controls instead.
+    const isHidden = input.type === 'hidden';
+    const targets = isHidden ? $$('select, input:not([type="hidden"])', group) : [input];
+    targets.forEach(function (el) { el.setAttribute('aria-invalid', 'true'); });
+    const textEl = group.querySelector('.field-error span');
+    if (textEl) textEl.textContent = message;
+    if (ctx && !ctx.firstInvalid) ctx.firstInvalid = targets[0] || input;
+  }
+
+  function clearFieldError(input) {
+    const group = input.closest('.field-group');
+    if (!group) return;
+    group.classList.remove('has-error');
+    $$('select, input', group).forEach(function (el) { el.removeAttribute('aria-invalid'); });
+    input.removeAttribute('aria-invalid');
+    const textEl = group.querySelector('.field-error span');
+    if (textEl) textEl.textContent = '';
+  }
+
+  function clearAllErrors() {
+    [courseInput, dateInput, startInput, endInput, locationInput, termInput].forEach(clearFieldError);
+  }
+
+  bindSegmented(formTypeEl, function (value) {
+    formType = value;
+  });
+
+  const ADD_COPY = {
+    title: '添加考试',
+    submit: '添加',
+    intro: '填写后会自动按考试时间排入时间表，并保存在当前浏览器中。'
+  };
+  const EDIT_COPY = {
+    title: '修改考试',
+    submit: '保存',
+    intro: '修改后会自动重新排序，并同步更新下一场考试与日历。'
+  };
+
+  function setDialogCopy(copy) {
+    dialogTitle.textContent = copy.title;
+    dialogSubmit.textContent = copy.submit;
+    dialogIntro.textContent = copy.intro;
+  }
+
+  function showExamDialog() {
+    examDialog.showModal();
+    syncModalClass();
+    window.requestAnimationFrame(function () { courseInput.focus(); });
+  }
+
+  /* Term field: 学年 select + 秋季/春季 select → hidden #termInput holds "2026-2027 秋". */
+  const TERM_HALVES = ['秋', '春'];
+  function collectTermYears(current) {
+    const base = parseTermValue(termForDate(new Date()));
+    const baseYear = base ? Number(base.year) : new Date().getFullYear();
+    const set = [];
+    for (let y = baseYear - 4; y <= baseYear + 4; y++) set.push(String(y));
+    state.exams.forEach(function (exam) {
+      const p = parseTermValue(exam.term);
+      if (p && !set.includes(p.year)) set.push(p.year);
+    });
+    if (current && !set.includes(current)) set.push(current);
+    return set.sort();
+  }
+  function syncTermFromSelects() {
+    termInput.value = composeTerm(termYearSel.value, termHalfSel.value);
+  }
+  function setTermSelection(value) {
+    let parsed = parseTermValue(value);
+    const fallback = parseTermValue(termForDate(new Date())) || { year: String(new Date().getFullYear()), half: '秋' };
+    if (!parsed) parsed = fallback;
+    if (!parsed.half) parsed.half = fallback.half;
+    const years = collectTermYears(parsed.year);
+    termYearSel.innerHTML = years.map(function (y) {
+      return '<option value="' + esc(y) + '">' + esc(y) + '-' + esc(String(Number(y) + 1)) + '</option>';
+    }).join('');
+    const halves = TERM_HALVES.slice();
+    if (!halves.includes(parsed.half)) halves.push(parsed.half);
+    termHalfSel.innerHTML = halves.map(function (h) {
+      return '<option value="' + esc(h) + '">' + esc(termHalfLabel(h)) + '</option>';
+    }).join('');
+    termYearSel.value = parsed.year;
+    termHalfSel.value = parsed.half;
+    syncTermFromSelects();
+  }
+  [[termYearSel, 'change'], [termHalfSel, 'change']].forEach(function (pair) {
+    pair[0].addEventListener(pair[1], function () {
+      syncTermFromSelects();
+      clearFieldError(termInput);
+    });
+  });
+
+  function openAddDialog() {
+    editingId = null;
+    examForm.reset();
+    resetOcrUi();
+    syncDateDisplay();
+    clearAllErrors();
+    setTermSelection(state.activeTerm !== '全部' ? state.activeTerm : termForDate(new Date()));
+    notesInput.value = '';
+    formType = '闭卷';
+    setSegmentedValue(formTypeEl, '闭卷');
+    setDialogCopy(ADD_COPY);
+    showExamDialog();
+  }
+
+  function openEditDialog(id) {
+    const exam = state.exams.find(function (e) { return e.id === id; });
+    if (!exam) return;
+    editingId = id;
+    examForm.reset();
+    resetOcrUi();
+    clearAllErrors();
+    courseInput.value = exam.course;
+    dateInput.value = dateKeyOf(exam.datetime);
+    startInput.value = exam.datetime.slice(11);
+    endInput.value = exam.endTime || '';
+    locationInput.value = exam.location;
+    setTermSelection(exam.term || '');
+    notesInput.value = exam.notes || '';
+    formType = exam.type;
+    setSegmentedValue(formTypeEl, exam.type);
+    syncDateDisplay();
+    setDialogCopy(EDIT_COPY);
+    showExamDialog();
+  }
+
+  function closeAddDialog() {
+    if (examDialog.open) examDialog.close();
+  }
+
+  openAddBtn.addEventListener('click', openAddDialog);
+  cancelAddBtn.addEventListener('click', closeAddDialog);
+
+  examDialog.addEventListener('click', function (event) {
+    if (event.target === examDialog) closeAddDialog();
+  });
+
+  examForm.addEventListener('input', function (event) {
+    if (event.target.classList.contains('text-input')) clearFieldError(event.target);
+  });
+
+  /* ---------------- OCR import (on-demand local engine) ---------------- */
+  const OCR_VERSION = '5.1.1';
+  const OCR_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@' + OCR_VERSION + '/dist/tesseract.min.js';
+  const OCR_WORKER_PATH = 'https://cdn.jsdelivr.net/npm/tesseract.js@' + OCR_VERSION + '/dist/worker.min.js';
+  const OCR_CORE_PATH = 'https://cdn.jsdelivr.net/npm/tesseract.js-core@' + OCR_VERSION;
+  const OCR_LANG_PATH = 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/chi_sim/4.0.0_best_int';
+  const OCR_MAX_BYTES = 10 * 1024 * 1024;
+  const ocrTrigger = $('#ocrTrigger');
+  const ocrFile = $('#ocrFile');
+  const ocrPreview = $('#ocrPreview');
+  const ocrImage = $('#ocrImage');
+  const ocrStatus = $('#ocrStatus');
+  const ocrCancel = $('#ocrCancel');
+  const ocrReset = $('#ocrReset');
+  const ocrProgress = $('#ocrProgress');
+  const ocrProgressFill = $('#ocrProgressFill');
+  const ocrResult = $('#ocrResult');
+  const ocrState = { busy: false, worker: null, cancelled: false, objectUrl: null, scriptPromise: null };
+
+  function setOcrStatus(text, tone) {
+    ocrStatus.textContent = text;
+    ocrStatus.classList.toggle('is-error', tone === 'error');
+    ocrStatus.classList.toggle('is-done', tone === 'done');
+  }
+  function setOcrProgress(pct) {
+    ocrProgress.hidden = pct === null;
+    ocrProgressFill.style.width = (pct === null ? 0 : Math.max(0, Math.min(100, Math.round(pct)))) + '%';
+  }
+  function clearInferred() {
+    ['group-course', 'group-type', 'group-date', 'group-start', 'group-end', 'group-location', 'group-term'].forEach(function (id) {
+      const g = document.getElementById(id);
+      if (g) g.classList.remove('is-inferred');
+    });
+  }
+  function markInferred(keys) {
+    const map = { course: 'group-course', type: 'group-type', date: 'group-date', start: 'group-start', end: 'group-end', location: 'group-location', term: 'group-term' };
+    Object.keys(map).forEach(function (k) {
+      if (keys.includes(k)) {
+        const g = document.getElementById(map[k]);
+        if (g) g.classList.add('is-inferred');
+      }
+    });
+  }
+  function resetOcrUi() {
+    ocrState.cancelled = true;
+    if (ocrState.worker) {
+      try { ocrState.worker.terminate(); } catch (err) { /* worker already ended */ }
+      ocrState.worker = null;
+    }
+    ocrState.busy = false;
+    if (ocrState.objectUrl) { URL.revokeObjectURL(ocrState.objectUrl); ocrState.objectUrl = null; }
+    ocrFile.value = '';
+    ocrImage.removeAttribute('src');
+    ocrPreview.hidden = true;
+    ocrResult.hidden = true;
+    ocrResult.textContent = '';
+    ocrCancel.hidden = true;
+    ocrReset.hidden = true;
+    setOcrStatus('', '');
+    setOcrProgress(null);
+    clearInferred();
+  }
+  function loadOcrScript() {
+    if (window.Tesseract) return Promise.resolve();
+    if (ocrState.scriptPromise) return ocrState.scriptPromise;
+    ocrState.scriptPromise = new Promise(function (resolve, reject) {
+      const script = document.createElement('script');
+      script.src = OCR_CDN;
+      script.async = true;
+      script.onload = function () { window.Tesseract ? resolve() : reject(new Error('engine')); };
+      script.onerror = function () { ocrState.scriptPromise = null; reject(new Error('network')); };
+      document.head.appendChild(script);
+    });
+    return ocrState.scriptPromise;
+  }
+  function loadOcrImage(file) {
+    return new Promise(function (resolve, reject) {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = function () {
+        if (ocrState.objectUrl) URL.revokeObjectURL(ocrState.objectUrl);
+        ocrState.objectUrl = url;
+        ocrImage.src = url;
+        resolve(img);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('decode')); };
+      img.src = url;
+    });
+  }
+  function ocrImageToCanvas(img) {
+    let w = img.naturalWidth || img.width;
+    let h = img.naturalHeight || img.height;
+    if (!w || !h) throw new Error('decode');
+    const longest = Math.max(w, h);
+    const factor = longest > 1800 ? 1800 / longest : (longest < 900 ? Math.min(2, 900 / longest) : 1);
+    w = Math.round(w * factor);
+    h = Math.round(h * factor);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.filter = 'grayscale(1) contrast(1.18)';
+    ctx.drawImage(img, 0, 0, w, h);
+    return canvas;
+  }
+  function normalizeOcrText(text) {
+    // Only collapse inline whitespace — newlines are field/record boundaries (multi-exam notices rely on them).
+    return String(text || '').replace(/\r\n?/g, '\n')
+      .replace(/[ \t\u00a0]+/g, ' ')
+      .replace(/([\u3400-\u9fff]) (?=[\u3400-\u9fff])/g, '$1')
+      .replace(/([\u3400-\u9fff]) (?=[：:（）()年月日时分、，,])/g, '$1')
+      .replace(/([：:（）()]) (?=[\u3400-\u9fff])/g, '$1')
+      .replace(/([\u3400-\u9fff]) (?=\d)/g, '$1')
+      .replace(/(\d) (?=[\u3400-\u9fff])/g, '$1')
+      .replace(/ *\n */g, '\n')
+      .replace(/\n{2,}/g, '\n')
+      .trim();
+  }
+  function validIsoDate(y, m, d) {
+    const dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+  }
+  function extractDateInfo(text) {
+    const s = String(text || '');
+    const full = s.match(/(20\d{2})\s*[年./\-]\s*(\d{1,2})\s*[月./\-]\s*(\d{1,2})\s*日?/);
+    if (full && validIsoDate(+full[1], +full[2], +full[3])) {
+      return { date: full[1] + '-' + pad2(+full[2]) + '-' + pad2(+full[3]), inferred: false, match: full[0] };
+    }
+    const nm = s.match(/(?<!\d)(\d{1,2})\s*月\s*(\d{1,2})\s*日?/);
+    if (nm) {
+      let y = new Date().getFullYear();
+      if (validIsoDate(y, +nm[1], +nm[2]) && new Date(y, +nm[1] - 1, +nm[2]).getTime() < Date.now() - 30 * 86400000) y += 1;
+      if (validIsoDate(y, +nm[1], +nm[2])) {
+        return { date: y + '-' + pad2(+nm[1]) + '-' + pad2(+nm[2]), inferred: true, match: nm[0] };
+      }
+    }
+    return null;
+  }
+  function extractTimesInfo(text) {
+    const s = String(text || '');
+    const re = /([01]?\d|2[0-3])\s*[:：]\s*([0-5]\d)\s*(?:[-–—~～至到]\s*([01]?\d|2[0-3])\s*[:：]\s*([0-5]\d))?/g;
+    const all = [];
+    let m;
+    while ((m = re.exec(s)) !== null) {
+      all.push({
+        start: pad2(+m[1]) + ':' + m[2],
+        end: m[3] !== undefined ? pad2(+m[3]) + ':' + m[4] : '',
+        match: m[0]
+      });
+    }
+    return { all: all, start: all.length ? all[0].start : '', end: all.length && all[0].end ? all[0].end : '', match: all.length ? all[0].match : '' };
+  }
+  function normalizeTimeToken(value) {
+    const m = String(value || '').trim().match(/^([01]?\d|2[0-3])\s*[:：]\s*([0-5]\d)$/);
+    return m ? pad2(+m[1]) + ':' + m[2] : '';
+  }
+  function extractTypeInfo(text) {
+    const s = String(text || '');
+    let m;
+    if ((m = s.match(/半开卷/))) return { type: '开卷', inferred: true, match: m[0] };
+    if ((m = s.match(/开卷/))) return { type: '开卷', inferred: false, match: m[0] };
+    if ((m = s.match(/闭卷/))) return { type: '闭卷', inferred: false, match: m[0] };
+    if ((m = s.match(/汇报|答辩|展示|报告/))) return { type: '汇报', inferred: false, match: m[0] };
+    return null;
+  }
+  function extractTermInfo(text) {
+    const s = String(text || '');
+    const m = s.match(/(20\d{2})\s*[-–—~～至]\s*(20\d{2})\s*(秋|春|夏|寒假|暑假)?/);
+    if (m) return { term: (m[1] + '-' + m[2] + (m[3] ? ' ' + m[3] : '')).trim(), match: m[0] };
+    return null;
+  }
+  function extractLocationInfo(text) {
+    const s = String(text || '');
+    const roomRe = /[\u4e00-\u9fa5A-Za-z]{1,8}(?:楼|馆|厅|室|教学楼|实验楼)[\u4e00-\u9fa5A-Za-z]{0,3}\s*\d{2,4}(?:室)?/;
+    const room = s.match(roomRe);
+    if (room) return { location: room[0].replace(/\s+/g, '').slice(0, 50), match: room[0] };
+    const labeled = s.match(/(?:考试地点|地点|考场|教室)\s*[:：]\s*([^\n，,;；]+)/);
+    if (labeled) {
+      const loc = labeled[1].replace(/(?:开卷|闭卷|汇报|考试类型|考试时间|学期|备注).*$/, '').trim().slice(0, 50);
+      if (loc) return { location: loc, match: labeled[0] };
+    }
+    return null;
+  }
+  function cleanCourseText(raw, extras) {
+    let c = String(raw || '');
+    (extras || []).forEach(function (m) { if (m) c = c.replace(m, ' '); });
+    c = c.replace(/(?:开卷|闭卷|汇报|考试时间|考试地点|考试类型|学期|备注).*$/, '')
+      .replace(/^(?:考试|科目|课程名称|课程)\s*[:：]?\s*/, '')
+      .replace(/[，,;；|｜\s]+$/g, '')
+      .trim();
+    return c.slice(0, 40);
+  }
+  function flexibleParts(text) {
+    const t = normalizeOcrText(text);
+    const dateInfo = extractDateInfo(t);
+    const timeInfo = extractTimesInfo(t);
+    const typeInfo = extractTypeInfo(t);
+    const termInfo = extractTermInfo(t);
+    const locInfo = extractLocationInfo(t);
+    let rest = t;
+    [dateInfo, locInfo, termInfo, typeInfo].forEach(function (info) { if (info && info.match) rest = rest.replace(info.match, ' '); });
+    timeInfo.all.forEach(function (tm) { rest = rest.replace(tm.match, ' '); });
+    rest = rest
+      .replace(/[,，|｜\t;；:：]+/g, ' ')
+      .replace(/(?:课程名称|考试课程|考试科目|科目|考试时间|考试日期|考试地点|考场|地点|考试类型|类型|学期|备注|说明|序号)/g, ' ');
+    const segs = rest.split(/\s+/)
+      .map(function (part) { return part.replace(/^[-–—_.·]+|[-–—_.·]+$/g, '').trim(); })
+      .filter(function (part) { return part && /[\u3400-\u9fffA-Za-z]{2,}/.test(part); })
+      .sort(function (a, b) { return b.length - a.length; });
+    const inferred = [];
+    if (dateInfo && dateInfo.inferred) inferred.push('date');
+    if (!typeInfo) inferred.push('type');
+    else if (typeInfo.inferred) inferred.push('type');
+    if (!termInfo) inferred.push('term');
+    return {
+      course: cleanCourseText(segs[0] || '', []),
+      date: dateInfo ? dateInfo.date : '',
+      start: timeInfo.start || '',
+      end: timeInfo.end || '',
+      location: locInfo ? locInfo.location : '',
+      type: typeInfo ? typeInfo.type : '闭卷',
+      term: termInfo ? termInfo.term : '',
+      notes: '',
+      _inferred: inferred,
+      _hasTime: !!timeInfo.start
+    };
+  }
+  function ocrResultFromParts(parts) {
+    const inferred = (parts._inferred || []).slice();
+    const typeInfo = extractTypeInfo(parts.type || '');
+    const type = typeInfo ? typeInfo.type : '闭卷';
+    const date = parts.date || '';
+    const start = parts.start || '';
+    let end = parts.end || '';
+    if (end && start && end <= start) { end = ''; if (!inferred.includes('end')) inferred.push('end'); }
+    let term = parts.term || '';
+    if (!term && /^\d{4}-\d{2}-\d{2}$/.test(date)) term = termForDate(parseLocal(date + 'T00:00'));
+    if (end && !start) end = '';
+    if (!date && !inferred.includes('date')) inferred.push('date');
+    if (!start && !inferred.includes('start')) inferred.push('start');
+    if (!parts.location && !inferred.includes('location')) inferred.push('location');
+    if (!parts.course && !inferred.includes('course')) inferred.push('course');
+    return {
+      course: (parts.course || '').trim().slice(0, 40),
+      date: date,
+      start: start,
+      end: end,
+      location: (parts.location || '').trim().slice(0, 50),
+      type: type,
+      term: term,
+      notes: parts.notes || '',
+      inferred: inferred,
+      multi: false
+    };
+  }
+  function parseExamOcrText(text) {
+    const t = normalizeOcrText(text);
+    const lines = t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+    const labeledCourse = /(?:课程名称|考试课程|考试科目|课程|科目)\s*[:：]/.test(t);
+
+    // Row-style OCR output (tables without colons): parse the line that holds the date.
+    if (!labeledCourse) {
+      const rowLine = lines.find(function (l) {
+        return !!extractDateInfo(l) && !/^(?:课程名称|考试课程|考试科目|课程)\s+(?:考试时间|考试日期|时间)/.test(l);
+      });
+      if (rowLine) {
+        const parts = flexibleParts(rowLine);
+        if (parts.date || parts.course) return ocrResultFromParts(parts);
+      }
+    }
+
+    const result = { course: '', date: '', start: '', end: '', location: '', type: '闭卷', term: '', notes: '', inferred: [], multi: false };
+    const dateInfo = extractDateInfo(t);
+    if (dateInfo) {
+      result.date = dateInfo.date;
+      if (dateInfo.inferred) result.inferred.push('date');
+    }
+    const timeInfo = extractTimesInfo(t);
+    const dateHits = t.match(/(20\d{2}\s*[年./\-]\s*\d{1,2}\s*[月./\-]\s*\d{1,2}\s*日?)|(\d{1,2}\s*月\s*\d{1,2}\s*日)/g) || [];
+    const timeLabelHits = t.match(/考试时间|考试日期/g) || [];
+    const courseLabelHits = t.match(/课程名称|考试科目|考试课程/g) || [];
+    if (dateHits.length > 1 || timeLabelHits.length > 1 || courseLabelHits.length > 1 ||
+        (timeInfo.all.length > 1 && new Set(timeInfo.all.map(function (x) { return x.start; })).size > 1)) result.multi = true;
+    if (timeInfo.all.length) {
+      result.start = timeInfo.start;
+      if (timeInfo.end) {
+        if (timeInfo.end > result.start) result.end = timeInfo.end;
+        else result.inferred.push('end');
+      }
+    }
+
+    const typeInfo = extractTypeInfo(t);
+    if (typeInfo) {
+      result.type = typeInfo.type;
+      if (typeInfo.inferred) result.inferred.push('type');
+    } else {
+      result.inferred.push('type');
+    }
+
+    const locInfo = extractLocationInfo(t);
+    if (locInfo) result.location = locInfo.location;
+    else result.inferred.push('location');
+
+    const termInfo = extractTermInfo(t);
+    if (termInfo) result.term = termInfo.term;
+    else {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(result.date)) result.term = termForDate(parseLocal(result.date + 'T00:00'));
+      result.inferred.push('term');
+    }
+
+    const quoted = t.match(/《([^》\n]{2,40})》/);
+    const labeled = t.match(/(?:课程名称|考试课程|考试科目|课程|科目)\s*[:：]\s*([^\n，,;；]+)/);
+    const extras = [dateInfo && dateInfo.match, timeInfo.match, locInfo && locInfo.match, termInfo && termInfo.match, typeInfo && typeInfo.match];
+    let course = '';
+    if (quoted) course = quoted[1];
+    else if (labeled) course = labeled[1];
+    else {
+      const parts = flexibleParts(t);
+      course = parts.course;
+    }
+    result.course = cleanCourseText(course, extras);
+    if (!result.course) result.inferred.push('course');
+    return result;
+  }
+  function splitOcrBlocks(t) {
+    const lines = t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+    const blocks = [];
+    let cur = [];
+    const hasCourseLabel = function (s) { return /(?:课程名称|考试课程|考试科目|科目|课程)\s*[:：]/.test(s); };
+    lines.forEach(function (line) {
+      if (cur.length) {
+        const curHasDate = cur.some(function (l) { return !!extractDateInfo(l); });
+        const curHasTime = cur.some(function (l) { return !!extractTimesInfo(l).start; });
+        const curHasCourse = cur.some(hasCourseLabel);
+        if ((extractDateInfo(line) && curHasDate) || (hasCourseLabel(line) && curHasDate && (curHasTime || curHasCourse))) {
+          blocks.push(cur);
+          cur = [];
+        }
+      }
+      cur.push(line);
+    });
+    if (cur.length) blocks.push(cur);
+    return blocks.map(function (b) { return b.join('\n'); });
+  }
+  function parseExamOcrList(text) {
+    const t = normalizeOcrText(text);
+    const blocks = splitOcrBlocks(t);
+    const list = [];
+    blocks.forEach(function (block) {
+      const parsed = parseExamOcrText(block);
+      if (parsed.course || parsed.date || parsed.start || parsed.location) list.push(parsed);
+    });
+    if (!list.length) list.push(parseExamOcrText(t));
+    return list;
+  }
+  function applyOcrResult(parsed) {
+    clearAllErrors();
+    clearInferred();
+    courseInput.value = parsed.course;
+    dateInput.value = parsed.date;
+    syncDateDisplay();
+    startInput.value = parsed.start;
+    endInput.value = parsed.end;
+    locationInput.value = parsed.location;
+    setTermSelection(parsed.term || termForDate(parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? parseLocal(parsed.date + 'T00:00') : new Date()));
+    notesInput.value = parsed.notes || '';
+    formType = parsed.type;
+    setSegmentedValue(formTypeEl, formType);
+    markInferred(parsed.inferred);
+    const found = ['course', 'date', 'start', 'end', 'location', 'term'].filter(function (k) { return !!parsed[k]; }).length
+      + (parsed.inferred.includes('type') ? 0 : 1);
+    let msg = '已识别 ' + found + ' 项，请核对后点击「' + (editingId !== null ? '保存' : '添加') + '」；蓝色描边为需重点确认的字段。';
+    if (parsed.multi) msg += '检测到多组考试时间，本次仅填入第一场，其余请逐张识别或手动添加。';
+    ocrResult.textContent = msg;
+    ocrResult.hidden = false;
+    setOcrStatus('识别完成', 'done');
+  }
+  async function runOcr(file) {
+    if (ocrState.busy || !file) return;
+    if (['image/jpeg', 'image/png', 'image/webp'].indexOf(file.type) === -1) {
+      ocrPreview.hidden = false;
+      setOcrStatus('仅支持 JPG、PNG、WebP 图片', 'error');
+      ocrReset.hidden = false;
+      return;
+    }
+    if (file.size > OCR_MAX_BYTES) {
+      ocrPreview.hidden = false;
+      setOcrStatus('图片不能超过 10 MB，请压缩后重试', 'error');
+      ocrReset.hidden = false;
+      return;
+    }
+    clearAllErrors();
+    clearInferred();
+    ocrResult.hidden = true;
+    ocrResult.textContent = '';
+    ocrPreview.hidden = false;
+    ocrCancel.hidden = false;
+    ocrReset.hidden = true;
+    setOcrProgress(0);
+    ocrState.busy = true;
+    ocrState.cancelled = false;
+    try {
+      const img = await loadOcrImage(file);
+      if (ocrState.cancelled) return;
+      const canvas = ocrImageToCanvas(img);
+      setOcrStatus('正在加载本地 OCR 引擎（首次需联网下载中文模型，约 2 MB）…');
+      await loadOcrScript();
+      if (ocrState.cancelled) return;
+      setOcrStatus('正在识别图片中的考试信息…');
+      const worker = await window.Tesseract.createWorker('chi_sim', 1, {
+        workerPath: OCR_WORKER_PATH,
+        corePath: OCR_CORE_PATH,
+        langPath: OCR_LANG_PATH,
+        logger: function (info) {
+          if (ocrState.cancelled) return;
+          if (info.status === 'recognizing text') {
+            setOcrProgress((info.progress || 0) * 100);
+            setOcrStatus('正在识别文字… ' + Math.round((info.progress || 0) * 100) + '%');
+          } else if (String(info.status).indexOf('loading') === 0 || info.status === 'initializing') {
+            setOcrStatus('正在准备中文识别模型…');
+          }
+        }
+      });
+      ocrState.worker = worker;
+      if (ocrState.cancelled) { await worker.terminate(); return; }
+      const res = await worker.recognize(canvas);
+      await worker.terminate();
+      ocrState.worker = null;
+      if (ocrState.cancelled) return;
+      setOcrProgress(100);
+      const parsedList = parseExamOcrList(res.data.text).filter(function (p) {
+        return p.course || p.date || p.start || p.location;
+      });
+      if (!parsedList.length) {
+        setOcrStatus('未能从图片中识别出考试信息，请检查图片清晰度或直接手动填写。', 'error');
+      } else if (parsedList.length > 1) {
+        setOcrStatus('识别到 ' + parsedList.length + ' 场考试，请在弹窗中确认导入', 'done');
+        openBulkDialog('ocr', parsedList);
+      } else {
+        applyOcrResult(parsedList[0]);
+      }
+    } catch (err) {
+      if (ocrState.cancelled) return;
+      const reason = err && err.message === 'network'
+        ? '无法加载 OCR 引擎，请检查网络后重试。'
+        : '图片无法处理或引擎加载失败，请重试或手动填写。';
+      setOcrStatus(reason, 'error');
+      ocrResult.hidden = true;
+    } finally {
+      ocrState.busy = false;
+      ocrCancel.hidden = true;
+      ocrReset.hidden = !ocrImage.getAttribute('src');
+      setOcrProgress(null);
+    }
+  }
+  ocrTrigger.addEventListener('click', function () { ocrFile.click(); });
+  ocrFile.addEventListener('change', function () { runOcr(ocrFile.files && ocrFile.files[0]); });
+  ocrCancel.addEventListener('click', resetOcrUi);
+  ocrReset.addEventListener('click', resetOcrUi);
+
+  /* ---------------- Date field display (Chinese placeholder / formatted value) ---------------- */
+  const dateField = $('#dateField');
+  const dateVal = $('#dateVal');
+  const datePh = dateField ? $('.date-ph', dateField) : null;
+  let datePointerDown = false;
+
+  function syncDateDisplay() {
+    if (!dateField || !dateVal || !datePh) return;
+    const raw = dateInput.value;
+    let text = '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      const parts = raw.split('-');
+      text = parts[0] + '年' + (+parts[1]) + '月' + (+parts[2]) + '日';
+    }
+    dateVal.textContent = text;
+    datePh.hidden = !!text;
+  }
+
+  if (dateField) {
+    dateField.addEventListener('pointerdown', function () {
+      datePointerDown = true;
+      window.setTimeout(function () { datePointerDown = false; }, 0);
+    }, true);
+    dateInput.addEventListener('focus', function () {
+      if (!datePointerDown) dateField.classList.add('is-keyboard');
+    });
+    dateInput.addEventListener('blur', function () {
+      dateField.classList.remove('is-keyboard');
+      syncDateDisplay();
+    });
+    dateInput.addEventListener('input', syncDateDisplay);
+    dateInput.addEventListener('change', syncDateDisplay);
+    dateInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Tab') return;
+      dateField.classList.add('is-keyboard');
+    });
+    dateInput.addEventListener('click', function () {
+      if (dateField.classList.contains('is-keyboard')) return;
+      if (typeof dateInput.showPicker === 'function') {
+        try { dateInput.showPicker(); return; } catch (err) { /* reveal native editor instead */ }
+      }
+      dateField.classList.add('is-keyboard');
+    });
+  }
+
+  function validateExamForm() {
+    clearAllErrors();
+    const ctx = { firstInvalid: null };
+    const course = courseInput.value.trim();
+    const date = dateInput.value;
+    const start = startInput.value;
+    const end = endInput.value;
+    const location = locationInput.value.trim();
+    const term = termInput.value.trim();
+
+    if (!course) setFieldError(courseInput, '请填写课程名称', ctx);
+    if (!date) setFieldError(dateInput, '请选择考试日期', ctx);
+    if (!start) setFieldError(startInput, '请选择开始时间', ctx);
+    if (end && start && end <= start) setFieldError(endInput, '结束时间需晚于开始时间', ctx);
+    if (!location) setFieldError(locationInput, '请填写考试地点', ctx);
+    if (!term) setFieldError(termInput, '请填写学期', ctx);
+
+    return ctx;
+  }
+
+  function examSpan(exam) {
+    const start = parseLocal(exam.datetime).getTime();
+    const rawEnd = exam.endTime ? parseLocal(dateKeyOf(exam.datetime) + 'T' + exam.endTime).getTime() : start;
+    return { start: start, end: Math.max(rawEnd, start + 60000) };
+  }
+
+  function findScheduleConflicts(fields, ignoreId) {
+    const range = examSpan({ datetime: fields.datetime, endTime: fields.endTime });
+    const duplicate = [];
+    const overlap = [];
+    state.exams.forEach(function (exam) {
+      if (ignoreId && exam.id === ignoreId) return;
+      const sameSlot = exam.datetime === fields.datetime && (exam.endTime || '') === (fields.endTime || '');
+      if (sameSlot && exam.course.trim() === fields.course.trim()) {
+        duplicate.push(exam);
+        return;
+      }
+      const other = examSpan(exam);
+      if (range.start < other.end && other.start < range.end) overlap.push(exam);
+    });
+    return { duplicate: duplicate, overlap: overlap };
+  }
+
+  const conflictDialog = $('#conflictDialog');
+  const conflictTitle = $('#conflictTitle');
+  const conflictDesc = $('#conflictDesc');
+  const cancelConflictBtn = $('#cancelConflictBtn');
+  const confirmConflictBtn = $('#confirmConflictBtn');
+  let pendingConflict = null;
+
+  function describeConflict(conflicts) {
+    if (conflicts.duplicate.length) {
+      const first = conflicts.duplicate[0];
+      let text = '已有完全相同的《' + first.course + '》（' + formatFullTime(first) + '，' + first.location + '）。';
+      if (conflicts.overlap.length) text += '另外还与《' + conflicts.overlap[0].course + '》时间重叠。';
+      return { title: '疑似重复的考试', desc: text + '仍要再添加一场吗？' };
+    }
+    const first = conflicts.overlap[0];
+    const text = conflicts.overlap.length > 1
+      ? '与已有的《' + first.course + '》等 ' + conflicts.overlap.length + ' 场考试时间重叠。'
+      : '与已有的《' + first.course + '》（' + formatFullTime(first) + '）时间重叠。';
+    return { title: '考试时间冲突', desc: text + '仍要添加吗？' };
+  }
+
+  function commitExam(fields, isEdit, targetId) {
+    let exam = isEdit ? state.exams.find(function (e) { return e.id === targetId; }) : null;
+    if (isEdit && !exam) {
+      closeAddDialog();
+      return;
+    }
+    let reactivated = false;
+    if (exam) {
+      const scheduleChanged = exam.datetime !== fields.datetime || exam.endTime !== fields.endTime;
+      const wasLocked = exam.locked === true;
+      Object.assign(exam, fields);
+      if (scheduleChanged) {
+        const newEnd = examEnd(exam).getTime();
+        if (wasLocked && newEnd > Date.now()) {
+          // Data correction: moving a locked exam to the future reactivates it.
+          exam.locked = false;
+          exam.manual = false;
+          exam.status = 'pending';
+          reactivated = true;
+        } else if (!exam.locked) {
+          exam.manual = false;
+          exam.status = newEnd <= Date.now() ? 'completed' : 'pending';
+        }
+      }
+    } else {
+      exam = Object.assign({ id: makeId(), status: 'pending', manual: false, locked: false }, fields);
+      state.exams.push(exam);
+    }
+    persistExams();
+    resetOcrUi();
+    const targetKey = dateKeyOf(exam.datetime);
+    const targetCourse = exam.course;
+    const targetDate = parseLocal(exam.datetime);
+
+    closeAddDialog();
+
+    // Show the whole sorted timetable again so the exam is never hidden by a filter.
+    clearFilterState();
+    state.calYear = targetDate.getFullYear();
+    state.calMonth = targetDate.getMonth();
+
+    renderAll();
+    window.requestAnimationFrame(function () {
+      scrollToDate(targetKey, true);
+      if (isEdit) {
+        showToast(reactivated
+          ? '已保存《' + shortName(targetCourse) + '》，已按新时间恢复为未完成'
+          : '已保存《' + shortName(targetCourse) + '》');
+      } else {
+        showToast('已添加《' + shortName(targetCourse) + '》');
+      }
+    });
+  }
+
+  examForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    const check = validateExamForm();
+    if (check.firstInvalid) {
+      check.firstInvalid.focus();
+      return;
+    }
+
+    const fields = {
+      course: courseInput.value.trim(),
+      datetime: dateInput.value + 'T' + startInput.value,
+      endTime: endInput.value || '',
+      location: locationInput.value.trim(),
+      type: formType,
+      term: termInput.value.trim().slice(0, 24),
+      notes: notesInput.value.trim().slice(0, 100)
+    };
+    const isEdit = editingId !== null;
+    const existing = isEdit ? state.exams.find(function (e) { return e.id === editingId; }) : null;
+    if (isEdit && !existing) {
+      closeAddDialog();
+      return;
+    }
+    // Only check the schedule when it is new or changed; editing other fields keeps the accepted slot.
+    const scheduleChanged = !existing || existing.datetime !== fields.datetime || (existing.endTime || '') !== fields.endTime;
+    const conflicts = scheduleChanged
+      ? findScheduleConflicts(fields, isEdit ? editingId : null)
+      : { duplicate: [], overlap: [] };
+    if (conflicts.duplicate.length || conflicts.overlap.length) {
+      pendingConflict = { fields: fields, isEdit: isEdit, targetId: editingId };
+      const copy = describeConflict(conflicts);
+      conflictTitle.textContent = copy.title;
+      conflictDesc.textContent = copy.desc;
+      confirmConflictBtn.textContent = isEdit ? '仍然保存' : '仍然添加';
+      conflictDialog.showModal();
+      syncModalClass();
+      cancelConflictBtn.focus();
+      return;
+    }
+    commitExam(fields, isEdit, editingId);
+  });
+
+  cancelConflictBtn.addEventListener('click', function () {
+    if (conflictDialog.open) conflictDialog.close();
+  });
+  conflictDialog.addEventListener('click', function (event) {
+    if (event.target === conflictDialog) conflictDialog.close();
+  });
+  confirmConflictBtn.addEventListener('click', function () {
+    const pending = pendingConflict;
+    pendingConflict = null;
+    if (conflictDialog.open) conflictDialog.close();
+    if (pending) commitExam(pending.fields, pending.isEdit, pending.targetId);
+  });
+  conflictDialog.addEventListener('close', function () {
+    pendingConflict = null;
+    syncModalClass();
+  });
+
+  /* ---------------- Delete confirmation ---------------- */
+  const deleteDialog = $('#deleteDialog');
+  const deleteDesc = $('#deleteDesc');
+  const cancelDeleteBtn = $('#cancelDeleteBtn');
+  const confirmDeleteBtn = $('#confirmDeleteBtn');
+
+  function openDeleteDialog(id) {
+    const exam = state.exams.find(function (e) { return e.id === id; });
+    if (!exam) return;
+    pendingDeleteId = id;
+    deleteDesc.textContent = '《' + exam.course + '》将从时间表中移除，可在 5 秒内撤销。';
+    deleteDialog.showModal();
+    syncModalClass();
+    cancelDeleteBtn.focus();
+  }
+
+  cancelDeleteBtn.addEventListener('click', function () {
+    if (deleteDialog.open) deleteDialog.close();
+  });
+
+  deleteDialog.addEventListener('click', function (event) {
+    if (event.target === deleteDialog) deleteDialog.close();
+  });
+
+  confirmDeleteBtn.addEventListener('click', function () {
+    const id = pendingDeleteId;
+    const exam = state.exams.find(function (e) { return e.id === id; });
+    if (!exam) { deleteDialog.close(); return; }
+    const name = exam.course;
+    const removed = exam;
+    const removedIndex = state.exams.indexOf(exam);
+    state.exams = state.exams.filter(function (e) { return e.id !== id; });
+    saveExams();
+    deleteDialog.close();
+    pendingDeleteId = null;
+    renderAll();
+    showToast('已删除《' + shortName(name) + '》', {
+      actionLabel: '撤销',
+      duration: 5000,
+      onAction: function () {
+        if (state.exams.some(function (e) { return e.id === removed.id; })) return;
+        state.exams.splice(Math.min(removedIndex, state.exams.length), 0, removed);
+        persistExams();
+        renderAll();
+        showToast('已撤销删除《' + shortName(name) + '》');
+      }
+    });
+    window.requestAnimationFrame(function () {
+      if (document.activeElement === document.body) openAddBtn.focus();
+    });
+  });
+
+  [examDialog, deleteDialog].forEach(function (dlg) {
+    dlg.addEventListener('close', function () {
+      syncModalClass();
+      if (dlg === examDialog) editingId = null;
+      if (dlg === deleteDialog) pendingDeleteId = null;
+    });
+  });
+
+  /* ---------------- Backup export / import ---------------- */
+  const BACKUP_APP = 'exam-schedule';
+  const exportBackupBtn = $('#exportBackupBtn');
+  const importBackupBtn = $('#importBackupBtn');
+  const importBackupInput = $('#importBackupInput');
+  const backupDialog = $('#backupDialog');
+  const backupDialogDesc = $('#backupDialogDesc');
+  const mergeBackupBtn = $('#mergeBackupBtn');
+  const overwriteBackupBtn = $('#overwriteBackupBtn');
+  const cancelBackupBtn = $('#cancelBackupBtn');
+  let pendingImport = null;
+
+  function dateStamp() {
+    const now = new Date();
+    return now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+  }
+
+  function buildBackupPayload() {
+    return {
+      app: BACKUP_APP,
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      exams: state.exams.map(normalizeExam).filter(Boolean)
+    };
+  }
+
+  // Single download path used by both exports (JSON backup and .ics calendar).
+  // Shared text-file reader with size guard, used by backup import and bulk import.
+  function readTextFile(file, options) {
+    if (file.size > options.maxBytes) { showToast(options.tooBigMessage); return; }
+    const reader = new FileReader();
+    reader.onload = function () { options.onText(String(reader.result || '')); };
+    reader.onerror = function () { showToast(options.errorMessage); };
+    reader.readAsText(file);
+  }
+
+  function downloadBlob(filename, blob) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function exportBackup() {
+    try {
+      const blob = new Blob([JSON.stringify(buildBackupPayload(), null, 2)], { type: 'application/json' });
+      downloadBlob('Exam-Schedule-备份-' + dateStamp() + '.json', blob);
+      showToast('已导出备份（' + state.exams.length + ' 场考试）');
+    } catch (err) {
+      showToast('导出失败，请重试');
+    }
+  }
+
+  function parseBackupText(text) {
+    let data;
+    try { data = JSON.parse(text); } catch (err) { return { error: '备份文件不是有效的 JSON' }; }
+    const rawExams = Array.isArray(data) ? data : (data && Array.isArray(data.exams) ? data.exams : null);
+    if (!rawExams) return { error: '备份文件格式不正确' };
+    const seen = {};
+    const exams = [];
+    rawExams.forEach(function (item) {
+      const exam = normalizeExam(item);
+      if (!exam) return;
+      if (seen[exam.id]) exam.id = makeId();
+      seen[exam.id] = true;
+      exams.push(exam);
+    });
+    if (!exams.length) return { error: '备份文件里没有可导入的考试' };
+    return { exams: exams, skipped: rawExams.length - exams.length };
+  }
+
+  function examSignature(exam) {
+    return [exam.course.trim(), exam.datetime, exam.endTime || '', exam.location.trim(), exam.type].join('|');
+  }
+
+  function openBackupDialog(parsed) {
+    pendingImport = parsed;
+    const summary = '备份文件包含 ' + parsed.exams.length + ' 场考试' +
+      (parsed.skipped ? '（已忽略 ' + parsed.skipped + ' 条无效记录）' : '') +
+      '，当前时间表有 ' + state.exams.length + ' 场。';
+    backupDialogDesc.textContent = summary + '「合并导入」会保留现有数据并跳过重复项；「覆盖当前数据」会用备份完全替换当前时间表。';
+    backupDialog.showModal();
+    syncModalClass();
+    cancelBackupBtn.focus();
+  }
+
+  function resetFiltersForReveal() {
+    clearFilterState();
+  }
+
+  function applyImport(mode) {
+    const parsed = pendingImport;
+    pendingImport = null;
+    if (!parsed) return;
+    let added = 0;
+    let skipped = 0;
+    if (mode === 'overwrite') {
+      state.exams = parsed.exams.slice();
+      added = state.exams.length;
+    } else {
+      const existing = {};
+      state.exams.forEach(function (e) { existing[examSignature(e)] = true; });
+      parsed.exams.forEach(function (item) {
+        const sig = examSignature(item);
+        if (existing[sig]) { skipped += 1; return; }
+        let exam = item;
+        if (state.exams.some(function (e) { return e.id === exam.id; })) exam = Object.assign({}, exam, { id: makeId() });
+        existing[sig] = true;
+        state.exams.push(exam);
+        added += 1;
+      });
+    }
+    persistExams();
+    if (backupDialog.open) backupDialog.close();
+    resetFiltersForReveal();
+    renderAll();
+    showToast(mode === 'overwrite'
+      ? '已用备份覆盖，共 ' + state.exams.length + ' 场考试'
+      : '已合并导入 ' + added + ' 场考试' + (skipped ? '，跳过 ' + skipped + ' 场重复' : ''));
+  }
+
+  exportBackupBtn.addEventListener('click', exportBackup);
+  importBackupBtn.addEventListener('click', function () { importBackupInput.click(); });
+  importBackupInput.addEventListener('change', function () {
+    const file = importBackupInput.files && importBackupInput.files[0];
+    importBackupInput.value = '';
+    if (!file) return;
+    readTextFile(file, {
+      maxBytes: 5 * 1024 * 1024,
+      tooBigMessage: '备份文件太大（超过 5 MB），未导入',
+      errorMessage: '无法读取备份文件',
+      onText: function (text) {
+        const parsed = parseBackupText(text);
+        if (parsed.error) { showToast(parsed.error + '，未导入任何数据'); return; }
+        openBackupDialog(parsed);
+      }
+    });
+  });
+  mergeBackupBtn.addEventListener('click', function () { applyImport('merge'); });
+  overwriteBackupBtn.addEventListener('click', function () { applyImport('overwrite'); });
+  cancelBackupBtn.addEventListener('click', function () { if (backupDialog.open) backupDialog.close(); });
+  backupDialog.addEventListener('click', function (event) {
+    if (event.target === backupDialog) backupDialog.close();
+  });
+  backupDialog.addEventListener('close', function () {
+    pendingImport = null;
+    syncModalClass();
+  });
+
+  /* ---------------- Bulk import (CSV / text / ICS) & OCR queue ---------------- */
+  const openBulkBtn = $('#openBulkBtn');
+  const bulkDialog = $('#bulkDialog');
+  const bulkTitle = $('#bulkTitle');
+  const bulkIntro = $('#bulkIntro');
+  const bulkText = $('#bulkText');
+  const bulkFileRow = $('#bulkFileRow');
+  const bulkFileBtn = $('#bulkFileBtn');
+  const bulkFileInput = $('#bulkFileInput');
+  const bulkSummary = $('#bulkSummary');
+  const bulkList = $('#bulkList');
+  const bulkImportBtn = $('#bulkImportBtn');
+  const cancelBulkBtn = $('#cancelBulkBtn');
+  const bulkState = { mode: 'paste', items: [], duplicates: 0, invalid: [] };
+
+  function makeExamCandidate(src) {
+    const s = src || {};
+    const courseRaw = String(s.course || '').replace(/\s+/g, ' ').trim();
+    const dateText = String(s.dateTime || s.date || '').trim();
+    const dateInfo = extractDateInfo(dateText);
+    let timeInfo = extractTimesInfo(dateText);
+    if (s.start) {
+      const st = extractTimesInfo(s.start);
+      if (st.start) timeInfo = { all: st.all, start: st.start, end: st.end || '', match: st.match };
+    }
+    if (s.end) {
+      const en = extractTimesInfo(s.end);
+      if (en.start) timeInfo.end = en.start;
+    }
+    let loc = String(s.location || '').trim().replace(/^(?:考试地点|地点|考场|教室)\s*[:：]\s*/, '');
+    if (!loc) {
+      const li = extractLocationInfo(dateText);
+      if (li) loc = li.location;
+    }
+    loc = loc.replace(/(?:开卷|闭卷|汇报|考试类型|考试时间|学期|备注).*$/, '').trim();
+    if (!courseRaw) return { error: '缺少课程名称' };
+    if (!dateInfo) return { error: '缺少或无法识别考试日期' };
+    if (!timeInfo.start) return { error: '缺少或无法识别开始时间' };
+    if (!loc) return { error: '缺少考试地点' };
+    let end = timeInfo.end || '';
+    if (end && end <= timeInfo.start) return { error: '结束时间需晚于开始时间' };
+    const typeInfo = extractTypeInfo(s.type || '');
+    const termInfo = extractTermInfo(s.term || '');
+    const term = termInfo ? termInfo.term : termForDate(parseLocal(dateInfo.date + 'T00:00'));
+    return {
+      exam: {
+        id: makeId(),
+        course: courseRaw.slice(0, 40),
+        datetime: dateInfo.date + 'T' + timeInfo.start,
+        endTime: end,
+        location: loc.slice(0, 50),
+        type: typeInfo ? typeInfo.type : '闭卷',
+        status: 'pending',
+        manual: false,
+        locked: false,
+        term: term.slice(0, 24),
+        notes: String(s.notes || '').replace(/\s+/g, ' ').trim().slice(0, 100)
+      }
+    };
+  }
+
+  function splitCsvLine(line, delim) {
+    const out = [];
+    let cur = '';
+    let quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (quoted) {
+        if (ch === '"') {
+          if (line[i + 1] === '"') { cur += '"'; i += 1; }
+          else quoted = false;
+        } else cur += ch;
+      } else if (ch === '"') {
+        quoted = true;
+      } else if (ch === delim) {
+        out.push(cur);
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur);
+    return out.map(function (cell) { return cell.trim(); });
+  }
+  function detectDelimiter(lines) {
+    const sample = lines.slice(0, 3).join('\n');
+    if (sample.indexOf('\t') !== -1) return '\t';
+    if (lines.some(function (l) { return (l.match(/,/g) || []).length >= 2; })) return ',';
+    if (lines.some(function (l) { return (l.match(/，/g) || []).length >= 2; })) return '，';
+    if (lines.some(function (l) { return (l.match(/;/g) || []).length >= 2; })) return ';';
+    return null;
+  }
+  function detectHeaderMap(cells) {
+    const map = {};
+    let hits = 0;
+    const patterns = [
+      ['start', /开始时间|开始/],
+      ['end', /结束时间|结束/],
+      ['date', /考试日期|日期/],
+      ['dateTime', /考试时间|时间/],
+      ['location', /考试地点|地点|考场|教室|地址/],
+      ['type', /考试类型|类型|考核方式|考试形式|形式/],
+      ['term', /学期/],
+      ['notes', /备注|说明|要求/],
+      ['course', /课程名称|考试课程|考试科目|课程|科目|名称/]
+    ];
+    cells.forEach(function (cell, idx) {
+      const label = String(cell || '').replace(/\s+/g, '');
+      if (!label) return;
+      for (let i = 0; i < patterns.length; i++) {
+        if (patterns[i][1].test(label) && !(patterns[i][0] in map)) {
+          map[patterns[i][0]] = idx;
+          hits += 1;
+          return;
+        }
+      }
+    });
+    return hits >= 2 ? map : null;
+  }
+  function candidateFromCells(cells) {
+    const src = { course: '', date: '', start: '', end: '', location: '', type: '', term: '', notes: '' };
+    const extras = [];
+    const timeCellRe = /^\s*([01]?\d|2[0-3])\s*[:：]\s*[0-5]\d(\s*[-–—~～至到]\s*([01]?\d|2[0-3])\s*[:：]\s*[0-5]\d)?\s*$/;
+    cells.forEach(function (cell) {
+      const v = String(cell == null ? '' : cell).trim();
+      if (!v) return;
+      if (!src.date && extractDateInfo(v)) { src.date = v; return; }
+      if (timeCellRe.test(v)) {
+        const ti = extractTimesInfo(v);
+        if (!src.start) {
+          src.start = ti.start;
+          if (ti.end) src.end = ti.end;
+        } else if (!src.end && ti.start) {
+          src.end = ti.start;
+        }
+        return;
+      }
+      if (!src.type && /^(?:半开卷|开卷|闭卷|汇报|答辩|展示)$/.test(v)) { src.type = v; return; }
+      if (!src.term && /^20\d{2}\s*[-–—~～至]\s*20\d{2}/.test(v)) { src.term = v; return; }
+      if (!src.location && v.length <= 30 && /(?:楼|馆|厅|室|考场|教室|教学楼|实验楼|校区)/.test(v)) {
+        src.location = v;
+        return;
+      }
+      extras.push(v);
+    });
+    if (!src.course && extras.length) src.course = extras.shift();
+    if (extras.length) src.notes = extras.join('；');
+    return makeExamCandidate(src);
+  }
+  function icsUnescapeText(value) {
+    return String(value || '')
+      .replace(/\\n/gi, '\n')
+      .replace(/\\,/g, ',')
+      .replace(/\\;/g, ';')
+      .replace(/\\\\/g, '\\');
+  }
+  function parseIcsDateTime(value) {
+    const m = String(value || '').trim().match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z)?$/);
+    if (!m) return null;
+    if (m[7]) {
+      const dt = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)));
+      return { date: dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate()), time: pad2(dt.getHours()) + ':' + pad2(dt.getMinutes()) };
+    }
+    return { date: m[1] + '-' + m[2] + '-' + m[3], time: m[4] + ':' + m[5] };
+  }
+  function parseIcsText(text) {
+    const unfolded = String(text || '').replace(/\r?\n[ \t]/g, '');
+    const lines = unfolded.split(/\r?\n/);
+    const rawEvents = [];
+    let cur = null;
+    lines.forEach(function (line) {
+      if (/^BEGIN:VEVENT/i.test(line)) { cur = []; return; }
+      if (/^END:VEVENT/i.test(line)) { if (cur) rawEvents.push(cur); cur = null; return; }
+      if (cur) cur.push(line);
+    });
+    const items = [];
+    const invalid = [];
+    rawEvents.forEach(function (block, idx) {
+      let summary = '';
+      let location = '';
+      let description = '';
+      let dtstart = '';
+      let dtend = '';
+      let inAlarm = false;
+      block.forEach(function (line) {
+        // VALARM blocks carry their own DESCRIPTION ("1 小时后考试：…"); never let them override the event fields.
+        if (/^BEGIN:VALARM/i.test(line)) { inAlarm = true; return; }
+        if (/^END:VALARM/i.test(line)) { inAlarm = false; return; }
+        if (inAlarm) return;
+        const c = line.indexOf(':');
+        if (c === -1) return;
+        const left = line.slice(0, c);
+        const value = line.slice(c + 1);
+        const key = left.split(';')[0].toUpperCase();
+        if (key === 'SUMMARY') summary = icsUnescapeText(value);
+        else if (key === 'LOCATION') location = icsUnescapeText(value);
+        else if (key === 'DESCRIPTION') description = icsUnescapeText(value);
+        else if (key === 'DTSTART') dtstart = value;
+        else if (key === 'DTEND') dtend = value;
+      });
+      let type = '';
+      const tm = summary.match(/^\s*[【\[]\s*(半开卷|开卷|闭卷|汇报)\s*[】\]]/);
+      if (tm) { type = tm[1]; summary = summary.slice(tm[0].length).trim(); }
+      if (!type) {
+        const dm = description.match(/考试类型\s*[:：]\s*(半开卷|开卷|闭卷|汇报)/);
+        if (dm) type = dm[1];
+      }
+      if (!type) {
+        const ti = extractTypeInfo(summary);
+        if (ti) type = ti.type;
+      }
+      const course = summary.replace(/^(?:考试|课程)\s*[:：]\s*/, '').trim();
+      if (!location) {
+        const lm = description.match(/考试地点\s*[:：]\s*([^\n]+)/);
+        if (lm) location = lm[1].trim();
+      }
+      let term = '';
+      const termMatch = description.match(/学期\s*[:：]\s*([^\n]+)/);
+      if (termMatch) term = termMatch[1].trim();
+      let notes = '';
+      const noteMatch = description.match(/备注\s*[:：]\s*([^\n]+)/);
+      if (noteMatch) notes = noteMatch[1].trim();
+      else if (description && !/考试地点\s*[:：]|考试时间\s*[:：]|考试类型\s*[:：]/.test(description)) {
+        notes = description.replace(/\s+/g, ' ').trim().slice(0, 100);
+      }
+      const startD = parseIcsDateTime(dtstart);
+      const endD = dtend ? parseIcsDateTime(dtend) : null;
+      const endTime = endD && startD && endD.date === startD.date ? endD.time : '';
+      const cand = makeExamCandidate({
+        course: course,
+        date: startD ? startD.date : '',
+        start: startD ? startD.time : '',
+        end: endTime,
+        location: location,
+        type: type || '闭卷',
+        term: term,
+        notes: notes
+      });
+      if (cand.error) invalid.push({ label: 'VEVENT ' + (idx + 1) + (course ? '《' + course + '》' : ''), reason: cand.error });
+      else items.push(cand.exam);
+    });
+    return { items: items, invalid: invalid };
+  }
+  function parseBulkText(text) {
+    const raw = String(text || '').trim();
+    const empty = { items: [], invalid: [] };
+    if (!raw) return empty;
+    if (/BEGIN:VCALENDAR/i.test(raw) && /BEGIN:VEVENT/i.test(raw)) return parseIcsText(raw);
+    const rawLines = raw.split(/\r?\n/);
+    const rows = [];
+    rawLines.forEach(function (line, idx) {
+      const trimmed = line.replace(/\u00a0/g, ' ').trim();
+      if (trimmed) rows.push({ text: trimmed, no: idx + 1 });
+    });
+    if (!rows.length) return empty;
+    const delim = detectDelimiter(rows.map(function (r) { return r.text; }));
+    let headerMap = null;
+    let startIdx = 0;
+    if (delim) {
+      const map = detectHeaderMap(splitCsvLine(rows[0].text, delim));
+      if (map) { headerMap = map; startIdx = 1; }
+    }
+    const items = [];
+    const invalid = [];
+    for (let i = startIdx; i < rows.length; i++) {
+      const row = rows[i];
+      let cand;
+      if (headerMap) {
+        const cells = splitCsvLine(row.text, delim);
+        const src = {};
+        Object.keys(headerMap).forEach(function (field) {
+          if (headerMap[field] < cells.length) src[field] = cells[headerMap[field]];
+        });
+        cand = makeExamCandidate(src);
+      } else if (delim) {
+        cand = candidateFromCells(splitCsvLine(row.text, delim));
+      } else {
+        cand = makeExamCandidate(flexibleParts(row.text));
+      }
+      if (cand.error) invalid.push({ label: '第 ' + row.no + ' 行', reason: cand.error });
+      else items.push(cand.exam);
+    }
+    return { items: items, invalid: invalid };
+  }
+
+  function prepareBulkItems(parsedItems, parsedInvalid) {
+    const existing = {};
+    state.exams.forEach(function (e) { existing[examSignature(e) + '|' + (e.term || '')] = true; });
+    const items = [];
+    let duplicates = 0;
+    parsedItems.forEach(function (exam) {
+      const sig = examSignature(exam) + '|' + (exam.term || '');
+      const isDup = !!existing[sig];
+      if (isDup) duplicates += 1; else existing[sig] = true;
+      items.push({ exam: exam, duplicate: isDup, checked: !isDup });
+    });
+    return { items: items, duplicates: duplicates, invalid: parsedInvalid || [] };
+  }
+  function refreshBulkFromText() {
+    const parsed = parseBulkText(bulkText.value);
+    const prepared = prepareBulkItems(parsed.items, parsed.invalid);
+    bulkState.items = prepared.items;
+    bulkState.duplicates = prepared.duplicates;
+    bulkState.invalid = prepared.invalid;
+  }
+  function renderBulkPreview() {
+    const itemsHtml = bulkState.items.map(function (item, index) {
+      const e = item.exam;
+      const meta = formatFullTime(e) + ' · ' + e.location + ' · ' + e.type + ' · ' + e.term + (e.notes ? ' · ' + e.notes : '');
+      return '<li class="bulk-item' + (item.duplicate ? ' is-duplicate' : '') + '">' +
+        '<input type="checkbox" data-bulk-index="' + index + '"' + (item.checked ? ' checked' : '') + (item.duplicate ? ' disabled' : '') + ' aria-label="选择《' + esc(e.course) + '》">' +
+        '<div class="bulk-item-body">' +
+          '<p class="bulk-item-title">' + (item.duplicate ? '<span class="bulk-badge">重复，跳过</span>' : '') + esc(e.course) + '</p>' +
+          '<p class="bulk-item-meta">' + esc(meta) + '</p>' +
+        '</div></li>';
+    }).join('');
+    const invalidHtml = bulkState.invalid.map(function (bad) {
+      return '<li class="bulk-item is-invalid"><div class="bulk-item-body">' +
+        '<p class="bulk-item-title"><span class="bulk-badge bulk-badge--warn">无法导入</span>' + esc(bad.label) + '</p>' +
+        '<p class="bulk-item-meta">' + esc(bad.reason) + '</p>' +
+      '</div></li>';
+    }).join('');
+    bulkList.innerHTML = itemsHtml + invalidHtml;
+    updateBulkControls();
+  }
+  function updateBulkControls() {
+    const selectable = bulkState.items.filter(function (i) { return !i.duplicate; });
+    const checked = selectable.filter(function (i) { return i.checked; }).length;
+    const total = bulkState.items.length;
+    const parts = [];
+    if (total) parts.push((bulkState.mode === 'ocr' ? '识别到 ' : '解析到 ') + total + ' 场考试');
+    if (bulkState.duplicates) parts.push(bulkState.duplicates + ' 场重复');
+    if (bulkState.invalid.length) parts.push(bulkState.invalid.length + ' 条无法导入');
+    if (!total && !bulkState.invalid.length) parts.push(bulkState.mode === 'ocr' ? '未识别到可导入的考试' : '粘贴文本或选择文件后在这里预览');
+    else parts.push('已选 ' + checked + ' 场');
+    bulkSummary.textContent = parts.join(' · ');
+    bulkImportBtn.disabled = checked === 0;
+    bulkImportBtn.textContent = checked > 0 ? '导入 ' + checked + ' 项' : '导入';
+  }
+  function openBulkDialog(mode, ocrList) {
+    bulkState.mode = mode === 'ocr' ? 'ocr' : 'paste';
+    if (bulkState.mode === 'ocr') {
+      bulkTitle.textContent = '确认识别结果';
+      bulkIntro.hidden = false;
+      bulkIntro.textContent = '已从图片识别出多场考试。勾选要加入时间表的条目，确认后一次导入；与现有考试完全相同的条目会自动跳过。';
+      bulkText.hidden = true;
+      bulkFileRow.hidden = true;
+      const conv = [];
+      const inv = [];
+      (ocrList || []).forEach(function (item, idx) {
+        const cand = makeExamCandidate({ course: item.course, date: item.date, start: item.start, end: item.end, location: item.location, type: item.type, term: item.term, notes: item.notes || '' });
+        if (cand.error) inv.push({ label: '识别结果 ' + (idx + 1) + (item.course ? '《' + item.course + '》' : ''), reason: cand.error });
+        else conv.push(cand.exam);
+      });
+      const prepared = prepareBulkItems(conv, inv);
+      bulkState.items = prepared.items;
+      bulkState.duplicates = prepared.duplicates;
+      bulkState.invalid = prepared.invalid;
+    } else {
+      bulkTitle.textContent = '批量导入';
+      bulkIntro.hidden = false;
+      bulkIntro.textContent = '粘贴 CSV / 表格文本（每行一场考试），或读取 .csv / .txt / .ics 文件。列顺序不限，支持：课程、日期、开始时间、结束时间、地点、类型、学期、备注。';
+      bulkText.hidden = false;
+      bulkFileRow.hidden = false;
+      bulkFileInput.value = '';
+      refreshBulkFromText();
+    }
+    renderBulkPreview();
+    if (!bulkDialog.open) bulkDialog.showModal();
+    syncModalClass();
+    if (bulkState.mode === 'ocr') {
+      const first = bulkList.querySelector('input[type="checkbox"]:not([disabled])');
+      if (first) first.focus(); else cancelBulkBtn.focus();
+    } else {
+      bulkText.focus();
+    }
+  }
+  function importBulkSelected() {
+    const chosen = bulkState.items.filter(function (i) { return i.checked && !i.duplicate; });
+    if (!chosen.length) return;
+    chosen.forEach(function (item) {
+      state.exams.push(Object.assign({}, item.exam, { id: makeId() }));
+    });
+    persistExams();
+    const wasOcr = bulkState.mode === 'ocr';
+    const dupCount = bulkState.duplicates;
+    if (bulkDialog.open) bulkDialog.close();
+    if (wasOcr) { resetOcrUi(); closeAddDialog(); }
+    resetFiltersForReveal();
+    renderAll();
+    showToast('已批量导入 ' + chosen.length + ' 场考试' + (dupCount ? '，跳过 ' + dupCount + ' 场重复' : ''));
+  }
+  openBulkBtn.addEventListener('click', function () { openBulkDialog('paste'); });
+  cancelBulkBtn.addEventListener('click', function () { if (bulkDialog.open) bulkDialog.close(); });
+  bulkDialog.addEventListener('click', function (event) {
+    if (event.target === bulkDialog) bulkDialog.close();
+  });
+  bulkDialog.addEventListener('close', function () { syncModalClass(); });
+  bulkImportBtn.addEventListener('click', importBulkSelected);
+  bulkText.addEventListener('input', function () {
+    if (bulkState.mode !== 'paste') return;
+    refreshBulkFromText();
+    renderBulkPreview();
+  });
+  bulkList.addEventListener('change', function (event) {
+    const cb = event.target.closest('input[data-bulk-index]');
+    if (!cb) return;
+    const idx = Number(cb.dataset.bulkIndex);
+    if (bulkState.items[idx]) bulkState.items[idx].checked = cb.checked;
+    updateBulkControls();
+  });
+  bulkFileBtn.addEventListener('click', function () { bulkFileInput.click(); });
+  bulkFileInput.addEventListener('change', function () {
+    const file = bulkFileInput.files && bulkFileInput.files[0];
+    bulkFileInput.value = '';
+    if (!file) return;
+    readTextFile(file, {
+      maxBytes: 2 * 1024 * 1024,
+      tooBigMessage: '文件太大（超过 2 MB），未读取',
+      errorMessage: '无法读取文件',
+      onText: function (text) {
+        bulkText.value = text;
+        refreshBulkFromText();
+        renderBulkPreview();
+      }
+    });
+  });
+
+  /* ---------------- Calendar (.ics) export & page reminders ---------------- */
+  const ICS_TZ = 'Asia/Shanghai';
+  const APP_NAME = 'Exam Schedule';
+  const REMIND_KEY = 'final-exam-schedule-remind';
+  const REMINDED_KEY = 'final-exam-schedule-reminded';
+  const REMIND_24H_MS = 24 * 60 * 60 * 1000;
+  const REMIND_1H_MS = 60 * 60 * 1000;
+  const BASE_TITLE = 'Exam Schedule';
+  const exportCalendarBtn = $('#exportCalendarBtn');
+  const remindToggle = $('#remindToggle');
+  const remindToggleLabel = $('#remindToggleLabel');
+  let remindPref = 'off';
+  let reminderTimer = null;
+  let remindedMap = {};
+
+  function icsEscape(value) {
+    return String(value == null ? '' : value)
+      .replace(/\\/g, '\\\\')
+      .replace(/;/g, '\\;')
+      .replace(/,/g, '\\,')
+      .replace(/\r?\n/g, '\\n');
+  }
+  function icsFold(line) {
+    const encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+    const size = function (s) { return encoder ? encoder.encode(s).length : s.length; };
+    if (size(line) <= 75) return line;
+    const parts = [];
+    let current = '';
+    let currentLen = 0;
+    for (const ch of line) {
+      const len = size(ch);
+      if (currentLen + len > 75) {
+        parts.push(current);
+        current = ' ' + ch;
+        currentLen = 1 + len;
+      } else {
+        current += ch;
+        currentLen += len;
+      }
+    }
+    if (current) parts.push(current);
+    return parts.join('\r\n');
+  }
+  function icsLocal(date) {
+    return date.getFullYear() + pad2(date.getMonth() + 1) + pad2(date.getDate()) + 'T' +
+      pad2(date.getHours()) + pad2(date.getMinutes()) + '00';
+  }
+  function icsUtcStamp(date) {
+    return date.getUTCFullYear() + pad2(date.getUTCMonth() + 1) + pad2(date.getUTCDate()) + 'T' +
+      pad2(date.getUTCHours()) + pad2(date.getUTCMinutes()) + pad2(date.getUTCSeconds()) + 'Z';
+  }
+  function calendarExams() {
+    const now = Date.now();
+    return state.exams.filter(function (exam) {
+      return exam.status !== 'completed' && !exam.locked && examEnd(exam).getTime() > now;
+    });
+  }
+  function buildIcs(exams) {
+    const stamp = icsUtcStamp(new Date());
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Exam Schedule//CN',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'X-WR-CALNAME:' + APP_NAME,
+      'X-WR-TIMEZONE:' + ICS_TZ,
+      'BEGIN:VTIMEZONE',
+      'TZID:' + ICS_TZ,
+      'BEGIN:STANDARD',
+      'DTSTART:19700101T000000',
+      'TZOFFSETFROM:+0800',
+      'TZOFFSETTO:+0800',
+      'TZNAME:CST',
+      'END:STANDARD',
+      'END:VTIMEZONE'
+    ];
+    exams.forEach(function (exam) {
+      const start = parseLocal(exam.datetime);
+      const end = examEnd(exam);
+      lines.push('BEGIN:VEVENT');
+      lines.push('UID:' + exam.id + '@exam-schedule.local');
+      lines.push('DTSTAMP:' + stamp);
+      lines.push('DTSTART;TZID=' + ICS_TZ + ':' + icsLocal(start));
+      if (exam.endTime) lines.push('DTEND;TZID=' + ICS_TZ + ':' + icsLocal(end));
+      lines.push('SUMMARY:' + icsEscape('【' + exam.type + '】' + exam.course));
+      lines.push('LOCATION:' + icsEscape(exam.location));
+      const descLines = ['考试类型：' + exam.type, '考试地点：' + exam.location, '考试时间：' + formatFullTime(exam)];
+      if (exam.term) descLines.push('学期：' + exam.term);
+      if (exam.notes) descLines.push('备注：' + exam.notes);
+      lines.push('DESCRIPTION:' + icsEscape(descLines.join('\n')));
+      lines.push('BEGIN:VALARM');
+      lines.push('ACTION:DISPLAY');
+      lines.push('TRIGGER:-PT24H');
+      lines.push('DESCRIPTION:' + icsEscape('明天考试：' + exam.course));
+      lines.push('END:VALARM');
+      lines.push('BEGIN:VALARM');
+      lines.push('ACTION:DISPLAY');
+      lines.push('TRIGGER:-PT1H');
+      lines.push('DESCRIPTION:' + icsEscape('1 小时后考试：' + exam.course));
+      lines.push('END:VALARM');
+      lines.push('END:VEVENT');
+    });
+    lines.push('END:VCALENDAR');
+    return lines.map(icsFold).join('\r\n') + '\r\n';
+  }
+  function exportCalendar() {
+    const exams = calendarExams();
+    if (!exams.length) {
+      showToast('没有未完成的考试可导出到日历');
+      return;
+    }
+    try {
+      const blob = new Blob([buildIcs(exams)], { type: 'text/calendar;charset=utf-8' });
+      downloadBlob('Exam-Schedule-日历-' + dateStamp() + '.ics', blob);
+      showToast('已导出日历文件（' + exams.length + ' 场考试，含提前提醒）');
+    } catch (err) {
+      showToast('导出日历失败，请重试');
+    }
+  }
+  exportCalendarBtn.addEventListener('click', exportCalendar);
+
+  const printBtn = $('#printBtn');
+  printBtn.addEventListener('click', function () { window.print(); });
+
+  function readRemindPref() {
+    try { return window.localStorage.getItem(REMIND_KEY) === 'on' ? 'on' : 'off'; } catch (err) { return 'off'; }
+  }
+  function writeRemindPref(value) {
+    try { window.localStorage.setItem(REMIND_KEY, value); } catch (err) { /* storage unavailable */ }
+  }
+  function loadReminded() {
+    try {
+      const raw = window.localStorage.getItem(REMINDED_KEY);
+      const data = raw ? JSON.parse(raw) : {};
+      return data && typeof data === 'object' ? data : {};
+    } catch (err) { return {}; }
+  }
+  function reminderKey(exam, level) { return exam.id + '|' + exam.datetime + '|' + level; }
+  function saveReminded() {
+    const valid = {};
+    state.exams.forEach(function (exam) {
+      const prefix = exam.id + '|' + exam.datetime + '|';
+      Object.keys(remindedMap).forEach(function (key) {
+        if (key.indexOf(prefix) === 0) valid[key] = remindedMap[key];
+      });
+    });
+    remindedMap = valid;
+    try { window.localStorage.setItem(REMINDED_KEY, JSON.stringify(remindedMap)); } catch (err) { /* storage unavailable */ }
+  }
+  function reminderLevel(exam, now) {
+    if (exam.status === 'completed' || exam.locked) return '';
+    const start = parseLocal(exam.datetime).getTime();
+    const end = examEnd(exam).getTime();
+    if (now >= end) return '';
+    if (now >= start - REMIND_1H_MS && now < start) return '1h';
+    if (now >= start - REMIND_24H_MS && now < start - REMIND_1H_MS) return '24h';
+    return '';
+  }
+  function notifyExamReminder(exam, level) {
+    const start = parseLocal(exam.datetime);
+    const diff = Math.max(0, start.getTime() - Date.now());
+    const mins = Math.max(1, Math.round(diff / 60000));
+    const dayDiff = Math.round((startOfDay(start).getTime() - startOfDay(new Date()).getTime()) / 86400000);
+    let head;
+    if (mins <= 5) head = '即将开始';
+    else if (diff <= REMIND_1H_MS) head = mins + ' 分钟后';
+    else if (dayDiff === 0) head = '今天';
+    else if (dayDiff === 1) head = '明天';
+    else head = dayDiff + ' 天后';
+    const title = head + '考试：' + exam.course;
+    const body = formatFullTime(exam) + ' · ' + exam.location;
+    if ('Notification' in window && window.Notification.permission === 'granted') {
+      try {
+        const notice = new window.Notification(title, { body: body, tag: 'exam-' + exam.id, lang: 'zh-CN' });
+        notice.onclick = function () { window.focus(); notice.close(); };
+      } catch (err) { /* fall back to in-page toast */ }
+    }
+    showToast(head + '考试：《' + shortName(exam.course) + '》');
+  }
+  function syncReminders() {
+    if (remindPref !== 'on') return 0;
+    const now = Date.now();
+    let count = 0;
+    state.exams.forEach(function (exam) {
+      const level = reminderLevel(exam, now);
+      if (!level) return;
+      const key = reminderKey(exam, level);
+      if (remindedMap[key]) return;
+      remindedMap[key] = now;
+      count += 1;
+      notifyExamReminder(exam, level);
+    });
+    if (count) saveReminded();
+    return count;
+  }
+  function scheduleReminderTimer() {
+    window.clearTimeout(reminderTimer);
+    reminderTimer = null;
+    if (remindPref !== 'on') return;
+    const now = Date.now();
+    let next = Infinity;
+    state.exams.forEach(function (exam) {
+      if (exam.status === 'completed' || exam.locked) return;
+      const start = parseLocal(exam.datetime).getTime();
+      if (start <= now) return;
+      [start - REMIND_24H_MS, start - REMIND_1H_MS].forEach(function (t) {
+        if (t > now && t < next) next = t;
+      });
+    });
+    if (next === Infinity) return;
+    const delay = Math.min(next - now + 50, 2147483647);
+    reminderTimer = window.setTimeout(function () {
+      syncReminders();
+      scheduleReminderTimer();
+      updateTitleCountdown();
+    }, delay);
+  }
+  function updateRemindButton() {
+    const on = remindPref === 'on';
+    remindToggle.setAttribute('aria-pressed', String(on));
+    remindToggleLabel.textContent = on ? '考试提醒已开启' : '开启考试提醒';
+  }
+  function setRemindPref(value) {
+    remindPref = value === 'on' ? 'on' : 'off';
+    writeRemindPref(remindPref);
+    updateRemindButton();
+    if (remindPref === 'on') {
+      const fired = syncReminders();
+      scheduleReminderTimer();
+      return fired;
+    }
+    window.clearTimeout(reminderTimer);
+    reminderTimer = null;
+    return 0;
+  }
+  remindToggle.addEventListener('click', function () {
+    if (remindPref === 'on') {
+      setRemindPref('off');
+      showToast('已关闭考试提醒');
+      return;
+    }
+    const enable = function (note) {
+      const fired = setRemindPref('on');
+      if (!fired) showToast(note);
+    };
+    if (!('Notification' in window)) {
+      enable('当前浏览器不支持系统通知，将在页面内提醒');
+      return;
+    }
+    if (window.Notification.permission === 'granted') {
+      enable('考试提醒已开启：考前一天与考前 1 小时提醒你');
+      return;
+    }
+    if (window.Notification.permission === 'denied') {
+      enable('系统通知已被浏览器拦截，将在页面内提示');
+      return;
+    }
+    let handled = false;
+    const settle = function () {
+      if (handled) return;
+      handled = true;
+      if (window.Notification.permission === 'granted') enable('考试提醒已开启：考前一天与考前 1 小时提醒你');
+      else enable('系统通知未获授权，将在页面内提示');
+    };
+    try {
+      const req = window.Notification.requestPermission(settle);
+      if (req && typeof req.then === 'function') req.then(settle).catch(settle);
+    } catch (err) {
+      settle();
+    }
+  });
+
+  function updateTitleCountdown() {
+    const next = findNextExam();
+    if (!next) { document.title = BASE_TITLE; return; }
+    const exam = next.exam;
+    let prefix;
+    if (next.ongoing) {
+      prefix = '考试进行中';
+    } else {
+      const diff = Math.max(0, parseLocal(exam.datetime).getTime() - Date.now());
+      const mins = Math.ceil(diff / 60000);
+      if (mins < 60) prefix = '距《' + shortName(exam.course) + '》' + Math.max(1, mins) + ' 分钟';
+      else if (mins < 24 * 60) prefix = '距《' + shortName(exam.course) + '》' + Math.ceil(mins / 60) + ' 小时';
+      else prefix = '距《' + shortName(exam.course) + '》' + Math.ceil(diff / 86400000) + ' 天';
+    }
+    document.title = prefix + ' · ' + BASE_TITLE;
+  }
+
+  /* ---------------- Completion status ---------------- */
+  let autoTimer = null;
+
+  function lockExam(exam, notify) {
+    exam.status = 'completed';
+    exam.locked = true;
+    exam.manual = false;
+    saveExams();
+    renderAll();
+    scheduleAutoCompletion();
+    if (notify) showToast('《' + shortName(exam.course) + '》已结束，状态已锁定为已完成');
+  }
+
+  function setExamStatus(id, target) {
+    const exam = state.exams.find(function (e) { return e.id === id; });
+    if (!exam || (target !== 'completed' && target !== 'pending')) return;
+    // Once the deadline is reached, the status is locked and every manual change is refused.
+    if (exam.locked || examEnd(exam).getTime() <= Date.now()) {
+      if (!exam.locked) {
+        lockExam(exam, false);
+      }
+      showToast('《' + shortName(exam.course) + '》已结束，状态已锁定为已完成');
+      return;
+    }
+    if (exam.status === target) return;
+    exam.status = target;
+    exam.manual = target === 'completed';
+    saveExams();
+    renderAll();
+    scheduleAutoCompletion();
+    showToast('已标记《' + shortName(exam.course) + '》为' + (target === 'completed' ? '已完成' : '未完成'));
+  }
+
+  function syncAutoCompletion(notify) {
+    const now = new Date();
+    let changed = false;
+    state.exams.forEach(function (exam) {
+      if (exam.locked) return;
+      if (examEnd(exam).getTime() <= now.getTime()) {
+        exam.status = 'completed';
+        exam.locked = true;
+        exam.manual = false;
+        changed = true;
+        if (notify) showToast('《' + shortName(exam.course) + '》已结束，状态已锁定为已完成');
+      }
+    });
+    if (changed) {
+      saveExams();
+      renderAll();
+    }
+    scheduleAutoCompletion();
+  }
+
+  function scheduleAutoCompletion() {
+    window.clearTimeout(autoTimer);
+    const now = Date.now();
+    let next = Infinity;
+    state.exams.forEach(function (exam) {
+      if (exam.locked) return;
+      const end = examEnd(exam).getTime();
+      if (end > now && end < next) next = end;
+    });
+    if (next === Infinity) return;
+    const delay = Math.min(next - now + 50, 2147483647);
+    autoTimer = window.setTimeout(function () { syncAutoCompletion(true); }, delay);
+  }
+
+  /* ---------------- Toast ---------------- */
+  const toastEl = $('#toast');
+  const toastTextEl = $('#toastText');
+  const toastActionEl = $('#toastAction');
+  let toastActionHandler = null;
+
+  function hideToast() {
+    toastEl.classList.remove('is-visible');
+    toastActionEl.hidden = true;
+    toastActionEl.textContent = '';
+    toastActionHandler = null;
+  }
+
+  function showToast(message, options) {
+    const opts = options || {};
+    const hasAction = !!opts.actionLabel && typeof opts.onAction === 'function';
+    toastTextEl.textContent = message;
+    toastActionEl.hidden = !hasAction;
+    toastActionEl.textContent = hasAction ? opts.actionLabel : '';
+    toastActionHandler = hasAction ? opts.onAction : null;
+    toastEl.classList.add('is-visible');
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(hideToast, opts.duration || (hasAction ? 5000 : 3600));
+  }
+
+  toastActionEl.addEventListener('click', function () {
+    const handler = toastActionHandler;
+    hideToast();
+    if (handler) handler();
+  });
+
+  /* ---------------- Appearance ---------------- */
+  const THEME_KEY = 'final-exam-schedule-theme';
+  const THEME_ORDER = ['system', 'light', 'dark'];
+  const THEME_COPY = {
+    system: { label: '系统', next: 'light', text: '外观：跟随系统，点击切换为浅色' },
+    light:  { label: '浅色', next: 'dark',  text: '外观：浅色，点击切换为深色' },
+    dark:   { label: '深色', next: 'system', text: '外观：深色，点击切换为跟随系统' }
+  };
+  const themeToggle = $('#themeToggle');
+  const themeLabel = $('.theme-label', themeToggle);
+  const themeColorMeta = $('#themeColorMeta');
+  const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
+  let themePref = document.documentElement.dataset.themePref || 'system';
+  if (!THEME_ORDER.includes(themePref)) themePref = 'system';
+
+  function applyThemePref(pref) {
+    themePref = pref;
+    const dark = pref === 'dark' || (pref === 'system' && darkMedia.matches);
+    document.documentElement.dataset.themePref = pref;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    if (themeColorMeta) themeColorMeta.setAttribute('content', dark ? '#000000' : '#f2f2f7');
+    const copy = THEME_COPY[pref];
+    themeLabel.textContent = copy.label;
+    themeToggle.setAttribute('aria-label', copy.text);
+    themeToggle.title = copy.text;
+  }
+
+  themeToggle.addEventListener('click', function () {
+    const next = THEME_COPY[themePref].next;
+    applyThemePref(next);
+    try { window.localStorage.setItem(THEME_KEY, next); } catch (err) { /* storage unavailable */ }
+  });
+
+  if (typeof darkMedia.addEventListener === 'function') {
+    darkMedia.addEventListener('change', function () {
+      if (themePref === 'system') applyThemePref('system');
+    });
+  }
+  applyThemePref(themePref);
+
+  /* ---------------- Init ---------------- */
+  function renderTodayLabel() {
+    const now = new Date();
+    $('#todayLabel').textContent = '今天 · ' + (now.getMonth() + 1) + '月' + now.getDate() + '日 ' + WEEKDAYS[now.getDay()];
+  }
+
+  function pickInitialCalendarMonth() {
+    const next = findNextExam();
+    const ref = next ? parseLocal(next.exam.datetime) : new Date();
+    state.calYear = ref.getFullYear();
+    state.calMonth = ref.getMonth();
+  }
+
+  function init() {
+    const verEl = $('#appVersion');
+    if (verEl) verEl.textContent = 'v' + APP_VERSION;
+    state.exams = loadExams();
+    sortExams();
+    syncAutoCompletion(false);
+    setSegmentedValue(typeFilter, '全部');
+    setSegmentedValue(statusFilter, '全部');
+    setSegmentedValue(formTypeEl, '闭卷');
+    renderTodayLabel();
+    pickInitialCalendarMonth();
+    renderAll();
+    updateSearchClear();
+    updateFilterTrigger();
+    remindPref = readRemindPref();
+    remindedMap = loadReminded();
+    updateRemindButton();
+    syncReminders();
+    scheduleReminderTimer();
+    // Refresh "today"/countdown labels if the page stays open across midnight.
+    window.setInterval(function () {
+      if (document.hidden) return;
+      syncAutoCompletion(true);
+      syncReminders();
+      scheduleReminderTimer();
+      renderTodayLabel();
+      renderNext();
+      renderCalendar();
+      updateTitleCountdown();
+    }, 60000);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) {
+        syncAutoCompletion(true);
+        syncReminders();
+        scheduleReminderTimer();
+        updateTitleCountdown();
+      }
+    });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
