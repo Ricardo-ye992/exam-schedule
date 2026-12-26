@@ -50,5 +50,5 @@ First public release. Single-file, local-first exam timetable.
 - **Tests**: 18 browser suites (400+ assertions) driven over the Chrome
   DevTools Protocol plus a zero-dependency static lint.
 
-[Unreleased]: https://github.com/OWNER/exam-schedule/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/OWNER/exam-schedule/releases/tag/v1.0.0
+[Unreleased]: https://github.com/Ricardo-ye992/exam-schedule/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.0.0

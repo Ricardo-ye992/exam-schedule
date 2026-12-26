@@ -54,7 +54,7 @@
 **方式二（本地服务）**：
 
 ```bash
-git clone https://github.com/<your-name>/exam-schedule.git
+git clone https://github.com/Ricardo-ye992/exam-schedule.git
 cd exam-schedule
 # 任选其一
 python -m http.server 8080     # 然后打开 http://localhost:8080
