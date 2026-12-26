@@ -23,33 +23,21 @@ jobs:
       - name: Check release checksums
         run: cd release && sha256sum -c SHA256SUMS.txt
 
-      - name: Locate a Chromium-based browser
-        run: |
-          for bin in google-chrome google-chrome-stable chromium chromium-browser; do
-            if command -v "$bin" >/dev/null 2>&1; then
-              echo "BROWSER_PATH=$(command -v "$bin")" >> "$GITHUB_ENV"
-              break
-            fi
-          done
-          if [ -z "${BROWSER_PATH:-}" ]; then
-            # ubuntu-latest images normally ship Google Chrome; fall back to apt
-            sudo apt-get update -qq || true
-            sudo apt-get install -y -qq chromium-browser || sudo apt-get install -y -qq chromium || true
-            for bin in chromium-browser chromium; do
-              if command -v "$bin" >/dev/null 2>&1; then
-                echo "BROWSER_PATH=$(command -v "$bin")" >> "$GITHUB_ENV"
-                break
-              fi
-            done
-          fi
-          if [ -z "${BROWSER_PATH:-}" ]; then
-            echo "No Chromium-based browser found on this runner." >&2
-            exit 1
-          fi
-          echo "Using browser: $BROWSER_PATH"
+      # GitHub-hosted ubuntu runners ship without a Chromium browser (and the
+      # apt `chromium` package is a snap shim that does not work headless).
+      # Chrome for Testing is pinned and its path is exported via CHROME_PATH.
+      - name: Install Chrome for Testing
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+        id: setup-chrome
 
       - name: Run browser test suites (offline)
-        run: node tests/run-all.mjs
+        env:
+          BROWSER_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
+        run: |
+          echo "Using browser: $BROWSER_PATH"
+          node tests/run-all.mjs
 
       - name: Upload test output on failure
         if: failure()
