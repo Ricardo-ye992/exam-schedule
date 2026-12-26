@@ -78,13 +78,16 @@ export function createHarness(importMetaUrl) {
       '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars',
       '--window-size=1440,1000', 'about:blank'
     ];
+    // GitHub-hosted Linux runners execute as root, where Chromium refuses to
+    // start without --no-sandbox (and containers often have no /dev/shm).
+    if (process.platform === 'linux') args.unshift('--no-sandbox', '--disable-dev-shm-usage');
     const child = spawn(bin, args, { stdio: 'ignore', detached: true });
     child.unref();
     for (let i = 0; i < 60; i++) {
       await new Promise(r => setTimeout(r, 250));
       if (await endpointAlive()) return 'launched';
     }
-    throw new Error('Browser did not expose DevTools on ' + endpoint);
+    throw new Error('Browser did not expose DevTools on ' + endpoint + ' (binary: ' + bin + ')');
   }
 
   cached = {
