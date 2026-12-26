@@ -167,7 +167,7 @@ checks. See `CONTRIBUTING.md`.
 | `scripts/make-screenshots.mjs` | Rebuilds `docs/screenshots/*.png` from sample data with a frozen clock (`Emulation.setTimezoneOverride` + a `Date` shim) |
 | `scripts/make-release.mjs` | Writes `release/exam-schedule-v<version>.html`, a reproducible `.zip` (own zip writer + `node:zlib`) and `SHA256SUMS.txt`; refuses to run when `APP_VERSION`, `package.json` and `CHANGELOG.md` disagree |
 | `scripts/gen-ocr-fixtures.mjs` | Draws the four OCR fixture images in `tests/fixtures/` with a headless canvas |
-| `tests/harness.mjs` | Resolves paths, seeds `tests/out`, locates/starts a headless Chromium, exposes the DevTools endpoint |
+| `tests/harness.mjs` | Resolves paths, seeds `tests/out`, locates/starts a headless Chromium, exposes the DevTools endpoint; `makeReloadSafeEv(rawEv)` wraps a page evaluator so `location.reload()` waits for the fresh document to finish `init()` instead of sleeping a fixed time |
 | `tests/run-all.mjs` | Runs every suite (OCR is opt-in via `--ocr`), aggregates `SUMMARY` lines, exits non-zero on failure |
 | `.github/workflows/ci.yml` | Lint + offline suites on push/PR; uploads `tests/out` on failure |
 | `.github/workflows/pages.yml` | Lint, then publish `index.html` to GitHub Pages from `main` |

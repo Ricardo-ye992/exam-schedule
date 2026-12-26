@@ -105,3 +105,57 @@ export async function ensureBrowser() {
   const h = cached || createHarness();
   return h.ensureBrowser();
 }
+
+/**
+ * Wraps a raw CDP evaluator so `location.reload()` expressions become reliable.
+ *
+ * Suites used to call `await ev('location.reload()')` and then sleep a fixed
+ * number of milliseconds. On a slow CI runner the reload can take longer than
+ * that sleep, so the next assertions read the previous document (stale theme,
+ * stale fixture). Here, before the reloading expression runs we tag the current
+ * window; afterwards we poll until a *fresh* document is loaded (`readyState`
+ * complete, so the synchronous `init()` at the end of the page script has run).
+ *
+ * @param {(expression: string) => Promise<any>} rawEv evaluates in the page
+ * @returns {(expression: string) => Promise<any>}
+ */
+export function makeReloadSafeEv(rawEv) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function waitForAppReady(timeoutMs = 20000) {
+    const deadline = Date.now() + timeoutMs;
+    let lastErr = null;
+    while (Date.now() < deadline) {
+      try {
+        const ready = await rawEv(
+          "document.readyState === 'complete' && window.__evReloadMark === undefined && !!document.querySelector('#examList')"
+        );
+        if (ready) return;
+      } catch (err) {
+        lastErr = err; // navigation in progress: execution context destroyed
+      }
+      await sleep(80);
+    }
+    throw new Error('page did not finish reloading within ' + timeoutMs + 'ms' + (lastErr ? ' (' + lastErr.message + ')' : ''));
+  }
+  return async function ev(expression) {
+    if (!/location\.reload\s*\(/.test(expression)) return rawEv(expression);
+    try { await rawEv('window.__evReloadMark = 1'); } catch (err) { /* already navigating */ }
+    let evalError = null;
+    try { await rawEv(expression); } catch (err) { evalError = err; }
+    if (evalError) {
+      // Distinguish "context destroyed by navigation" (expected) from a real
+      // error thrown before location.reload() was reached: in the latter case
+      // the page is still there and still carries our mark.
+      try {
+        const stillHere = await rawEv('window.__evReloadMark === 1');
+        if (stillHere) throw evalError;
+      } catch (err) {
+        if (err === evalError) throw err;
+        // a DOM/context error here means the document is going away: fine
+      }
+    }
+    await waitForAppReady();
+    return undefined;
+  };
+}
+

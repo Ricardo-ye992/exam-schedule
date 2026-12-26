@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHarness } from './harness.mjs';
+import { createHarness, makeReloadSafeEv } from './harness.mjs';
 const harness = createHarness();
 await harness.ensureBrowser();
 const OUT = harness.outDir();
@@ -33,11 +33,12 @@ function send(method, params = {}) {
   const id = ++seq;
   return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); ws.send(JSON.stringify({ id, method, params })); });
 }
-async function ev(expression) {
+async function rawEv(expression) {
   const res = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
   if (res.exceptionDetails) throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
   return res.result.value;
 }
+const ev = makeReloadSafeEv(rawEv);
 async function setViewport(width, height, mobile = false) {
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
   await new Promise(r => setTimeout(r, 200));
