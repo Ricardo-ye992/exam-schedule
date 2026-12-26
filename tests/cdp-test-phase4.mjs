@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHarness, makeReloadSafeEv } from './harness.mjs';
+import { createHarness, makeReloadSafeEv, testDateKey } from './harness.mjs';
 const harness = createHarness();
 await harness.ensureBrowser();
 const OUT = harness.outDir();
 const FILE_URL = harness.url();
 
 const KEY = 'final-exam-schedule-v2';
-const TODAY = (() => { const d = new Date(); const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); })();
+const TODAY = testDateKey();
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
 const list = await (await fetch(harness.endpoint() + '/json/list')).json();
@@ -164,6 +164,23 @@ const bulkSnapExpr = `(() => ({
 const bulkSnap = () => ev(bulkSnapExpr);
 
 await send('Page.enable');
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `(function () {
+  /* Freeze "now" for the whole suite. Every date in the fixtures is written relative to
+     this instant, so the suite behaves the same in 2026 and in 2030. */
+  var fixed = new Date(2026, 11, 26, 10, 0, 0).getTime();
+  var RealDate = Date;
+  var offset = 0;
+  window.__setOffsetMs = function (ms) { offset = ms; };
+  function FakeDate() {
+    if (arguments.length === 0) return new RealDate(fixed + offset);
+    return new (Function.prototype.bind.apply(RealDate, [null].concat(Array.prototype.slice.call(arguments))))();
+  }
+  FakeDate.prototype = RealDate.prototype;
+  FakeDate.now = function () { return fixed + offset; };
+  FakeDate.parse = RealDate.parse;
+  FakeDate.UTC = RealDate.UTC;
+  window.Date = FakeDate;
+})();` });
 await send('Runtime.enable');
 await send('Log.enable');
 await send('DOM.enable');

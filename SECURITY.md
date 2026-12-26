@@ -40,8 +40,10 @@ Exam Schedule is a **single HTML file with no backend**. It does not transmit ex
 
 - Anyone with access to the browser profile can read the data in `localStorage`; the app
   does not encrypt stored data (there is no password or key management).
-- A compromised CDN could serve different OCR scripts; the versions are pinned but no
-  Subresource Integrity is enforced yet (tracked in the roadmap).
+- A compromised CDN could still serve different OCR workers/wasm/traineddata (those are
+  fetched by Tesseract.js itself and cannot carry SRI). The main `tesseract.min.js`
+  script is integrity-pinned via `OCR_CDN_SRI` (sha384), and all asset versions are
+  pinned in `index.html` (`OCR_VERSION`).
 - The app is not audited against a formal threat model; it is a personal, offline-first tool.
 
 ## Dependencies

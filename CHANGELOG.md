@@ -11,6 +11,43 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - (nothing yet)
 
+## [1.1.0] - 2026-12-26
+
+Second release: installable PWA, sample data that never goes stale, and hardening
+from the first optimisation pass.
+
+### Added
+
+- **Installable PWA**: `manifest.webmanifest` + `sw.js` cache the app shell so the
+  Pages build can be added to the home screen and opened offline. Registered only on
+  http(s) origins — the single-file `file://` copy is unchanged and never requests a
+  manifest. Icons in `docs/icons/` (192 / 512 / maskable / apple-touch-icon).
+- **Multi-tab sync**: a `storage` event reloads the list when another tab on the same
+  origin saves, instead of the next save here silently overwriting it.
+- **Visible storage failures**: a full quota or private window now raises a toast
+  ("未能写入本机存储…请用导出备份") instead of failing silently until refresh.
+- **OCR hardening**: `tesseract.min.js` is pinned with Subresource Integrity
+  (`OCR_CDN_SRI`), engine load times out after 20 s and recognition after 90 s with
+  readable messages.
+- **Debounced search** (60 ms) so a keypress burst rebuilds the list once.
+- **Tests**: 18th suite `cdp-test-v110.mjs`; every suite now runs with a frozen clock
+  (`2026-12-26 10:00`) so the 2027 fixtures never go stale.
+
+### Changed
+
+- **Sample data is relative to today** (+10 / +12 / +13 days) instead of fixed
+  `2027-01-05/07/08`: a visitor any month lands on three upcoming exams with a live
+  countdown, rather than three already-locked "已完成" entries.
+- README: online demo link, PWA note in the feature table, release table for v1.1.0.
+- SECURITY.md: SRI status updated; `package.json` now carries author / repository /
+  homepage so the maintainer contact in SECURITY.md resolves.
+- `scripts/make-release.mjs` also ships the PWA files in the zip.
+
+### Fixed
+
+- `release/` README was frozen at 1.0.0 (the zip still contained the removed roadmap
+  section); the 1.1.0 artifacts match the repository again.
+
 ## [1.0.0] - 2026-12-26
 
 First public release. Single-file, local-first exam timetable.
@@ -50,5 +87,6 @@ First public release. Single-file, local-first exam timetable.
 - **Tests**: 18 browser suites (400+ assertions) driven over the Chrome
   DevTools Protocol plus a zero-dependency static lint.
 
-[Unreleased]: https://github.com/Ricardo-ye992/exam-schedule/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Ricardo-ye992/exam-schedule/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.0.0

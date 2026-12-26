@@ -66,6 +66,23 @@ function check(name, cond, detail = '') {
 }
 
 await send('Page.enable');
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `(function () {
+  /* Freeze "now" for the whole suite. Every date in the fixtures is written relative to
+     this instant, so the suite behaves the same in 2026 and in 2030. */
+  var fixed = new Date(2026, 11, 26, 10, 0, 0).getTime();
+  var RealDate = Date;
+  var offset = 0;
+  window.__setOffsetMs = function (ms) { offset = ms; };
+  function FakeDate() {
+    if (arguments.length === 0) return new RealDate(fixed + offset);
+    return new (Function.prototype.bind.apply(RealDate, [null].concat(Array.prototype.slice.call(arguments))))();
+  }
+  FakeDate.prototype = RealDate.prototype;
+  FakeDate.now = function () { return fixed + offset; };
+  FakeDate.parse = RealDate.parse;
+  FakeDate.UTC = RealDate.UTC;
+  window.Date = FakeDate;
+})();` });
 await send('Runtime.enable');
 await send('Log.enable');
 await setViewport(1440, 1000, false);

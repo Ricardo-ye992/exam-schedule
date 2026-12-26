@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHarness, makeReloadSafeEv } from './harness.mjs';
+import { createHarness, makeReloadSafeEv, TEST_NOW } from './harness.mjs';
 const harness = createHarness();
 await harness.ensureBrowser();
 const OUT = harness.outDir();
@@ -82,6 +82,23 @@ function check(name, cond, detail = '') {
 }
 
 await send('Page.enable');
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `(function () {
+  /* Freeze "now" for the whole suite. Every date in the fixtures is written relative to
+     this instant, so the suite behaves the same in 2026 and in 2030. */
+  var fixed = new Date(2026, 11, 26, 10, 0, 0).getTime();
+  var RealDate = Date;
+  var offset = 0;
+  window.__setOffsetMs = function (ms) { offset = ms; };
+  function FakeDate() {
+    if (arguments.length === 0) return new RealDate(fixed + offset);
+    return new (Function.prototype.bind.apply(RealDate, [null].concat(Array.prototype.slice.call(arguments))))();
+  }
+  FakeDate.prototype = RealDate.prototype;
+  FakeDate.now = function () { return fixed + offset; };
+  FakeDate.parse = RealDate.parse;
+  FakeDate.UTC = RealDate.UTC;
+  window.Date = FakeDate;
+})();` });
 await send('Runtime.enable');
 await send('Log.enable');
 
@@ -123,7 +140,7 @@ check('Exam 2 exact data', JSON.stringify(s.cards[1]) === JSON.stringify({ cours
 check('Exam 3 exact data', JSON.stringify(s.cards[2]) === JSON.stringify({ course: '示例课程丙', when: '考试时间： 2027年1月8日 19:00–21:00', where: '考试地点： 示例楼 303', type: '开卷', timeAttr: '2027-01-08T19:00', date: '2027-01-08', dayText: '08 1月 周五 2027年1月8日 周五，1 场考试 1 场' }), JSON.stringify(s.cards[2]));
 check('Chronological order Jan 5, 7, 8', s.cards.map(c => c.date).join(',') === '2027-01-05,2027-01-07,2027-01-08');
 check('Old demo data removed', !JSON.stringify(s.cards).match(/高等数学|大学英语|数据结构|线性代数|马克思主义|软件工程/));
-const expectedDays = Math.round((new Date(2027, 0, 5) - new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())) / 86400000);
+const expectedDays = Math.round((new Date(2027, 0, 5) - new Date(TEST_NOW.getFullYear(), TEST_NOW.getMonth(), TEST_NOW.getDate())) / 86400000);
 const expectedCountdown = expectedDays <= 0 ? '今天' : (expectedDays === 1 ? '明天' : expectedDays + ' 天后');
 check('Next card is Jan 5 logistics exam', s.next === '示例课程甲' && s.nextWhen === '2027年1月5日 19:00–21:00' && s.nextWhere === '示例楼 101' && s.nextBadge === '闭卷' && s.countdown === expectedCountdown, JSON.stringify({ next: s.next, when: s.nextWhen, where: s.nextWhere, badge: s.nextBadge, cd: s.countdown, expectedCountdown }));
 check('Legend 闭卷 2 / 开卷 1 / 汇报 0', s.legend === '闭卷 2 开卷 1 汇报 0', s.legend);

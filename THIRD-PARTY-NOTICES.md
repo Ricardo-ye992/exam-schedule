@@ -8,7 +8,7 @@ the optional image-OCR feature**; everything else runs from the HTML file itself
 
 | Asset | Version | License | Where it is loaded from | When |
 | --- | --- | --- | --- | --- |
-| `tesseract.js` (`dist/tesseract.min.js`, `dist/worker.min.js`) | 5.1.1 (pinned in `index.html` → `OCR_VERSION`) | Apache-2.0 | `https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/` | First click on 「从图片识别」 |
+| `tesseract.js` (`dist/tesseract.min.js`, `dist/worker.min.js`) | 5.1.1 (pinned in `index.html` → `OCR_VERSION`; main script verified by `OCR_CDN_SRI` sha384) | Apache-2.0 | `https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/` | First click on 「从图片识别」 |
 | `tesseract.js-core` (`tesseract-core-simd-lstm.wasm.js` and siblings) | 5.1.1 | Apache-2.0 | `https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/` | First click on 「从图片识别」 |
 | `@tesseract.js-data/chi_sim` (`chi_sim.traineddata.gz`, ~1.7 MB) | `4.0.0_best_int` | MIT | `https://cdn.jsdelivr.net/npm/@tesseract.js-data/chi_sim/4.0.0_best_int/` | First click on 「从图片识别」 |
 

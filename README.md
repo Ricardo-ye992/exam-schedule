@@ -3,10 +3,10 @@
 > 一个**单文件、本地优先**的考试时间表：双击 HTML 就能用，数据只保存在你自己的浏览器里——没有账号、没有后端、没有广告、没有统计上报。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.0-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-informational)](CHANGELOG.md)
 [![No dependencies](https://img.shields.io/badge/runtime-zero%20dependencies-brightgreen)](THIRD-PARTY-NOTICES.md)
 
-中文 · [English summary ↓](#english-summary)
+中文 · [English summary ↓](#english-summary) · **在线体验**：<https://ricardo-ye992.github.io/exam-schedule/>（可「添加到主屏幕」离线使用）
 
 ![桌面端浅色](docs/screenshots/desktop-light.png)
 
@@ -34,6 +34,7 @@
 | 提醒 | 页脚「日历与提醒」：开启页面提醒（到点系统通知 + 页内提示，提前 24 小时与 1 小时）；导出 `.ics` 自带两个 `VALARM`；标签页标题显示倒计时 |
 | 数据 | JSON 备份导出/导入（合并或覆盖）；删除后 5 秒内可撤销；打印 / 存为 PDF（黑白高对比版式） |
 | 外观 | 浅色 / 深色 / 跟随系统；响应式，适配 320px 到宽屏 |
+| 安装 | 作为 **PWA** 添加到手机主屏幕，独立窗口打开；Service Worker 缓存应用外壳，断网也能打开（`file://` 双击使用不受影响，也不会加载该能力） |
 
 ### 截图
 
@@ -172,12 +173,13 @@ npm run release       # 生成 release/ 下的单文件、zip 与 SHA256SUMS.txt
 
 | 产物 | 说明 |
 | --- | --- |
-| `release/exam-schedule-v1.0.0.html` | 与 `index.html` 相同的单文件，可直接下载使用 |
-| `release/exam-schedule-v1.0.0.zip` | 单文件 + README / LICENSE / CHANGELOG / 第三方声明 / 架构文档 |
+| `release/exam-schedule-v1.1.0.html` | 与 `index.html` 相同的单文件，可直接下载使用 |
+| `release/exam-schedule-v1.1.0.zip` | 单文件 + manifest / sw.js / 图标 + README / LICENSE / CHANGELOG / 第三方声明 / 架构文档 |
 | `release/SHA256SUMS.txt` | 上述两个文件的 SHA-256，可 `sha256sum -c SHA256SUMS.txt` 校验 |
 
 - 发布脚本会先校验 `index.html` 的 SPDX 头、`APP_VERSION` 与 `CHANGELOG.md` 版本一致，不一致直接失败；
 - zip 的文件顺序、时间戳（取 CHANGELOG 里的发布日期）与压缩参数固定：同一源码、同一 Node 版本下重复构建，哈希一致；
+- Pages 部署会同时发布 `manifest.webmanifest`、`sw.js` 与 `docs/icons/`，在线访问时可安装为 PWA；
 - 推送 `v*.*.*` 标签时，[`release.yml`](.github/workflows/release.yml) 会自动重建这些产物并创建 GitHub Release；`main` 分支推送时 [`pages.yml`](.github/workflows/pages.yml) 会把 `index.html` 部署到 GitHub Pages。
 
 更多见 [`CONTRIBUTING.md`](CONTRIBUTING.md) 与 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。

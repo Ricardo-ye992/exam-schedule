@@ -158,6 +158,12 @@ Keys keep the historical `final-exam-schedule-*` prefix so existing users do not
 `SUMMARY: n/m passed` line. `tests/run-all.mjs` runs them all; `npm run lint` runs the static
 checks. See `CONTRIBUTING.md`.
 
+Every suite freezes the page clock at **2026-12-26 10:00** (a `Date` shim injected with
+`Page.addScriptToEvaluateOnNewDocument`); Node-side expectations use `TEST_NOW` / `testDateKey()`
+from `tests/harness.mjs` so suites never depend on the wall clock. `tests/cdp-test-v110.mjs`
+covers the 1.1.0 behaviour: relative sample data, storage-failure toast, cross-tab sync, search
+debounce and the OCR SRI/offline-PWA guards.
+
 ## Repository layout
 
 | Path | Purpose |
@@ -169,6 +175,8 @@ checks. See `CONTRIBUTING.md`.
 | `scripts/gen-ocr-fixtures.mjs` | Draws the four OCR fixture images in `tests/fixtures/` with a headless canvas |
 | `tests/harness.mjs` | Resolves paths, seeds `tests/out`, locates/starts a headless Chromium, exposes the DevTools endpoint; `makeReloadSafeEv(rawEv)` wraps a page evaluator so `location.reload()` waits for the fresh document to finish `init()` instead of sleeping a fixed time |
 | `tests/run-all.mjs` | Runs every suite (OCR is opt-in via `--ocr`), aggregates `SUMMARY` lines, exits non-zero on failure |
+| `manifest.webmanifest`, `sw.js`, `docs/icons/` | PWA: installable shell + offline cache. `index.html` injects the manifest link and registers the worker only on http(s); `file://` never touches them |
+| `scripts/gen-pwa-icons.mjs` | Draws the four PWA icons from the same indigo calendar glyph as the favicon |
 | `.github/workflows/ci.yml` | Lint + offline suites on push/PR; uploads `tests/out` on failure |
 | `.github/workflows/pages.yml` | Lint, then publish `index.html` to GitHub Pages from `main` |
 | `.github/workflows/release.yml` | On `v*.*.*` tags: lint, rebuild release artifacts, verify tag == `package.json`, create the GitHub Release |

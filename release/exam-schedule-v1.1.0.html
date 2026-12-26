@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Exam Schedule">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%235856d6'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='14' y='16' width='36' height='34' rx='6'/%3E%3Cpath d='M14 26h36M23 12v8M41 12v8'/%3E%3Cpath d='m25 39 5 5 10-10'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="docs/icons/apple-touch-icon.png">
 <meta name="description" content="Exam Schedule：按时间从早到晚查看课程、考试时间、地点与考试类型，支持搜索、筛选、批量导入、OCR 识别与离线使用。">
 <title>Exam Schedule</title>
 <script>
@@ -2382,7 +2383,7 @@ dialog::backdrop {
   'use strict';
 
   /* ---------------- Constants & initial exam data ---------------- */
-  const APP_VERSION = '1.0.0';
+  const APP_VERSION = '1.1.0';
   const STORAGE_KEY = 'final-exam-schedule-v2';
   const LEGACY_STORAGE_KEY = 'final-exam-schedule-v1';
   const LEGACY_SEED_IDS = ['seed-math', 'seed-english', 'seed-ds', 'seed-linear', 'seed-marx', 'seed-se'];
@@ -2391,11 +2392,29 @@ dialog::backdrop {
   const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
   // Sample data shown on first launch — fictional courses so forks never inherit real exam details.
-  const DEFAULT_EXAMS = [
-    { id: 'sample-a', course: '示例课程甲', datetime: '2027-01-05T19:00', endTime: '21:00', location: '示例楼 101', type: '闭卷', term: '2026-2027 秋' },
-    { id: 'sample-b', course: '示例课程乙', datetime: '2027-01-07T19:00', endTime: '21:00', location: '示例楼 202', type: '闭卷', term: '2026-2027 秋' },
-    { id: 'sample-c', course: '示例课程丙', datetime: '2027-01-08T19:00', endTime: '21:00', location: '示例楼 303', type: '开卷', term: '2026-2027 秋' }
+  // Dates are anchored to "today" (+10 / +12 / +13 days) instead of a fixed calendar date, so a
+  // visitor always lands on upcoming (pending) exams and the countdown/next-up cards are useful;
+  // a fixed date would silently turn all three into locked "已完成" once it had passed.
+  const SAMPLE_OFFSETS = [
+    { id: 'sample-a', days: 10, course: '示例课程甲', start: '19:00', end: '21:00', location: '示例楼 101', type: '闭卷' },
+    { id: 'sample-b', days: 12, course: '示例课程乙', start: '19:00', end: '21:00', location: '示例楼 202', type: '闭卷' },
+    { id: 'sample-c', days: 13, course: '示例课程丙', start: '19:00', end: '21:00', location: '示例楼 303', type: '开卷' }
   ];
+  function defaultExams(fromDate) {
+    const base = fromDate || new Date();
+    return SAMPLE_OFFSETS.map(function (item) {
+      const day = new Date(base.getFullYear(), base.getMonth(), base.getDate() + item.days);
+      return normalizeExam({
+        id: item.id,
+        course: item.course,
+        datetime: day.getFullYear() + '-' + pad2(day.getMonth() + 1) + '-' + pad2(day.getDate()) + 'T' + item.start,
+        endTime: item.end,
+        location: item.location,
+        type: item.type,
+        status: 'pending'
+      });
+    }).filter(Boolean);
+  }
 
   /* ---------------- Small helpers ---------------- */
   const $ = (selector, root) => (root || document).querySelector(selector);
@@ -2519,7 +2538,7 @@ dialog::backdrop {
   }
 
   function cloneDefaultExams() {
-    return DEFAULT_EXAMS.map(function (e) { return normalizeExam(Object.assign({}, e)); }).filter(Boolean);
+    return defaultExams();
   }
 
   function loadLegacyExtras() {
@@ -2556,8 +2575,19 @@ dialog::backdrop {
         return Object.assign({ locked: false }, exam);
       });
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-    } catch (err) { /* storage unavailable: keep working in memory */ }
+      storageWarned = false;
+    } catch (err) { /* storage unavailable: keep working in memory */
+      // A full quota or a private window would otherwise drop every edit silently on refresh.
+      // Deferred so it lands *after* the caller's "saved" toast (which would otherwise hide it).
+      if (!storageWarned) {
+        storageWarned = true;
+        window.setTimeout(function () {
+          showToast('未能写入本机存储，数据可能不会保留；请用「导出备份」保存一份', { duration: 6000 });
+        }, 0);
+      }
+    }
   }
+  let storageWarned = false;
 
   // Any mutation of state.exams goes through here: keep sort order, fold due exams into
   // the locked "completed" state, then persist. Callers re-render afterwards.
@@ -3007,6 +3037,7 @@ dialog::backdrop {
   }
 
   function clearSearch() {
+    if (searchTimer) { window.clearTimeout(searchTimer); searchTimer = null; }
     searchInput.value = '';
     state.query = '';
     applyFilters();
@@ -3091,9 +3122,16 @@ dialog::backdrop {
     el.style.setProperty('--seg-index', String(selectedIndex));
   }
 
+  // Typing re-filters on a short debounce: with hundreds of exams each keystroke used to
+  // rebuild the whole list (77 ms at 1,000 exams), and a keypress burst only needs the last one.
+  let searchTimer = null;
   searchInput.addEventListener('input', function () {
     state.query = searchInput.value;
-    applyFilters();
+    if (searchTimer) window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(function () {
+      searchTimer = null;
+      applyFilters();
+    }, 60);
   });
   searchInput.addEventListener('keydown', function (event) {
     if (event.key === 'Escape' && searchInput.value !== '') {
@@ -3402,6 +3440,9 @@ dialog::backdrop {
   /* ---------------- OCR import (on-demand local engine) ---------------- */
   const OCR_VERSION = '5.1.1';
   const OCR_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@' + OCR_VERSION + '/dist/tesseract.min.js';
+  // Subresource Integrity for the pinned main script (sha384 of tesseract.js@5.1.1/dist/tesseract.min.js).
+  // Worker / wasm / traineddata are fetched by Tesseract itself, so the pin + this hash are the guard.
+  const OCR_CDN_SRI = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
   const OCR_WORKER_PATH = 'https://cdn.jsdelivr.net/npm/tesseract.js@' + OCR_VERSION + '/dist/worker.min.js';
   const OCR_CORE_PATH = 'https://cdn.jsdelivr.net/npm/tesseract.js-core@' + OCR_VERSION;
   const OCR_LANG_PATH = 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/chi_sim/4.0.0_best_int';
@@ -3465,11 +3506,22 @@ dialog::backdrop {
     if (window.Tesseract) return Promise.resolve();
     if (ocrState.scriptPromise) return ocrState.scriptPromise;
     ocrState.scriptPromise = new Promise(function (resolve, reject) {
+      let settled = false;
+      const finish = function (fn, value) {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        fn(value);
+      };
       const script = document.createElement('script');
       script.src = OCR_CDN;
       script.async = true;
-      script.onload = function () { window.Tesseract ? resolve() : reject(new Error('engine')); };
-      script.onerror = function () { ocrState.scriptPromise = null; reject(new Error('network')); };
+      script.integrity = OCR_CDN_SRI;
+      script.crossOrigin = 'anonymous';
+      script.onload = function () { window.Tesseract ? finish(resolve) : finish(reject, new Error('engine')); };
+      script.onerror = function () { ocrState.scriptPromise = null; finish(reject, new Error('network')); };
+      // A stalled CDN would otherwise leave the spinner running forever.
+      const timer = window.setTimeout(function () { ocrState.scriptPromise = null; finish(reject, new Error('timeout')); }, 20000);
       document.head.appendChild(script);
     });
     return ocrState.scriptPromise;
@@ -3826,7 +3878,14 @@ dialog::backdrop {
       });
       ocrState.worker = worker;
       if (ocrState.cancelled) { await worker.terminate(); return; }
-      const res = await worker.recognize(canvas);
+      // A stuck worker would leave the dialog spinning forever; cap the recognition time.
+      let recognizeTimer = null;
+      const res = await Promise.race([
+        worker.recognize(canvas),
+        new Promise(function (_, reject) {
+          recognizeTimer = window.setTimeout(function () { reject(new Error('timeout')); }, 90000);
+        })
+      ]).finally(function () { window.clearTimeout(recognizeTimer); });
       await worker.terminate();
       ocrState.worker = null;
       if (ocrState.cancelled) return;
@@ -3844,9 +3903,12 @@ dialog::backdrop {
       }
     } catch (err) {
       if (ocrState.cancelled) return;
-      const reason = err && err.message === 'network'
+      const code = err && err.message;
+      const reason = code === 'network'
         ? '无法加载 OCR 引擎，请检查网络后重试。'
-        : '图片无法处理或引擎加载失败，请重试或手动填写。';
+        : code === 'timeout'
+          ? '加载 OCR 引擎超时，请检查网络后重试，或晚一点再试。'
+          : '图片无法处理或引擎加载失败，请重试或手动填写。';
       setOcrStatus(reason, 'error');
       ocrResult.hidden = true;
     } finally {
@@ -5203,9 +5265,40 @@ dialog::backdrop {
         updateTitleCountdown();
       }
     });
+    // Second tab open on the same file: pick up edits made in the other tab instead of
+    // letting the next save here silently overwrite them.
+    window.addEventListener('storage', function (event) {
+      if (event.key !== STORAGE_KEY && event.key !== null) return;
+      state.exams = loadExams();
+      sortExams();
+      syncAutoCompletion(false);
+      renderAll();
+      updateFilterTrigger();
+      showToast('已同步其他标签页的修改', { duration: 2400 });
+    });
+  }
+
+  // PWA: the manifest link and the service worker only make sense over http(s). A static
+  // <link rel="manifest"> would make file:// copies log a CORS error, so both are attached
+  // from script only when the page is served by an http(s) origin.
+  function registerServiceWorker() {
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+    try {
+      if (!document.querySelector('link[rel="manifest"]')) {
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = 'manifest.webmanifest';
+        document.head.appendChild(link);
+      }
+    } catch (err) { /* manifest is optional */ }
+    if (!('serviceWorker' in navigator)) return;
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* offline / blocked: page still works */ });
+    });
   }
 
   init();
+  registerServiceWorker();
 })();
 </script>
 </body>

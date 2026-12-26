@@ -27,6 +27,9 @@ if (!/SPDX-License-Identifier:\s*MIT/.test(htmlText)) problems.push('index.html 
 const m = htmlText.match(/const APP_VERSION\s*=\s*'([^']+)'/);
 if (!m) problems.push("index.html has no APP_VERSION constant");
 else if (m[1] !== version) problems.push(`APP_VERSION ${m[1]} != package.json ${version}`);
+for (const f of ['manifest.webmanifest', 'sw.js', 'docs/icons/icon-192.png', 'docs/icons/icon-512.png', 'docs/icons/icon-maskable-512.png', 'docs/icons/apple-touch-icon.png']) {
+  if (!fs.existsSync(path.join(ROOT, f))) problems.push('PWA asset missing: ' + f);
+}
 const changelogVersion = changelog.match(/^## \[(\d+\.\d+\.\d+)\]\s+-\s+(\d{4}-\d{2}-\d{2})/m);
 if (!changelogVersion) problems.push('CHANGELOG.md has no "## [x.y.z] - YYYY-MM-DD" heading');
 else if (changelogVersion[1] !== version) problems.push(`CHANGELOG.md top version ${changelogVersion[1]} != ${version}`);
@@ -135,6 +138,10 @@ fs.writeFileSync(path.join(outDir, htmlName), html);
 
 const zipEntries = [
   { name: 'index.html', data: html },
+  { name: 'manifest.webmanifest', data: fs.readFileSync(path.join(ROOT, 'manifest.webmanifest')) },
+  { name: 'sw.js', data: fs.readFileSync(path.join(ROOT, 'sw.js')) },
+  ...fs.readdirSync(path.join(ROOT, 'docs', 'icons')).filter(f => f.endsWith('.png')).sort()
+    .map(f => ({ name: `docs/icons/${f}`, data: fs.readFileSync(path.join(ROOT, 'docs', 'icons', f)) })),
   { name: 'README.md', data: fs.readFileSync(path.join(ROOT, 'README.md')) },
   { name: 'LICENSE', data: fs.readFileSync(path.join(ROOT, 'LICENSE')) },
   { name: 'CHANGELOG.md', data: Buffer.from(changelog, 'utf8') },

@@ -1,10 +1,19 @@
 {
   "name": "exam-schedule",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A local-first, single-file exam timetable for students — search, filters, calendar timeline, reminders, .ics export and on-device OCR. No build step, no backend, no accounts.",
   "private": true,
   "type": "module",
   "license": "MIT",
+  "author": "Ricardo Ye <https://github.com/Ricardo-ye992>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ricardo-ye992/exam-schedule.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Ricardo-ye992/exam-schedule/issues"
+  },
+  "homepage": "https://ricardo-ye992.github.io/exam-schedule/",
   "engines": {
     "node": ">=22"
   },

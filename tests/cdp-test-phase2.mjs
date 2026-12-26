@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHarness, makeReloadSafeEv } from './harness.mjs';
+import { createHarness, makeReloadSafeEv, testDateKey } from './harness.mjs';
 const harness = createHarness();
 await harness.ensureBrowser();
 const OUT = harness.outDir();
 const FILE_URL = harness.url();
 
 const KEY = 'final-exam-schedule-v2';
-const TODAY = (() => { const d = new Date(); const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); })();
+const TODAY = testDateKey();
 const REMIND_KEY = 'final-exam-schedule-remind';
 const REMINDED_KEY = 'final-exam-schedule-reminded';
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
@@ -59,14 +59,17 @@ function check(name, cond, detail = '') {
 
 const initScript = `(function () {
   var RealDate = Date;
+  /* Frozen base instant (2026-12-26 10:00) + offset set by __setOffsetMs, so the
+     suite means the same thing whatever the wall clock says. */
+  var fixed = new RealDate(2026, 11, 26, 10, 0, 0).getTime();
   var offset = 0;
   window.__setOffsetMs = function (ms) { offset = ms; };
   function FakeDate() {
-    if (arguments.length === 0) return new RealDate(RealDate.now() + offset);
+    if (arguments.length === 0) return new RealDate(fixed + offset);
     return new (Function.prototype.bind.apply(RealDate, [null].concat(Array.prototype.slice.call(arguments))))();
   }
   FakeDate.prototype = RealDate.prototype;
-  FakeDate.now = function () { return RealDate.now() + offset; };
+  FakeDate.now = function () { return fixed + offset; };
   FakeDate.parse = RealDate.parse;
   FakeDate.UTC = RealDate.UTC;
   window.Date = FakeDate;
@@ -102,8 +105,10 @@ async function reloadWithFixture(fixture) {
   await ev('location.reload()');
   await wait(750);
 }
+// Must match the frozen base inside initScript (2026-12-26 10:00 local), not the wall clock.
+const FIXED_NOW = new Date(2026, 11, 26, 10, 0, 0).getTime();
 function offsetTo(targetDate) {
-  return Math.round(targetDate.getTime() - Date.now());
+  return Math.round(targetDate.getTime() - FIXED_NOW);
 }
 async function setNow(targetDate) {
   await ev(`window.__setOffsetMs(${offsetTo(targetDate)}); document.dispatchEvent(new Event('visibilitychange'));`);

@@ -1,0 +1,19 @@
+{
+  "name": "Exam Schedule",
+  "short_name": "考试安排",
+  "description": "单文件、本地优先的考试时间表：按时间线查看考试，支持搜索、筛选、提醒、.ics 导出与本地 OCR。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f2f2f7",
+  "theme_color": "#5856d6",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "docs/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "docs/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "docs/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

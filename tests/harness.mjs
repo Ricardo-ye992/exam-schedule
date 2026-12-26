@@ -11,6 +11,16 @@ import { spawn, spawnSync } from 'node:child_process';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
 
+// The instant every suite's page clock is frozen at (tests/cdp-test-*.mjs inject a
+// Date shim with this base). Node-side expectations must use it too, otherwise a
+// suite would pass today and fail tomorrow.
+export const TEST_NOW_ISO = '2026-12-26T10:00:00';
+export const TEST_NOW = new Date(2026, 11, 26, 10, 0, 0);
+export function testDateKey(d = TEST_NOW) {
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
 function findBrowser() {
   const envPath = process.env.BROWSER_PATH;
   if (envPath && fs.existsSync(envPath)) return envPath;

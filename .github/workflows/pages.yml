@@ -27,10 +27,13 @@ jobs:
       - name: Lint before publishing
         run: node scripts/lint.mjs
 
-      - name: Prepare static site (single HTML file)
+      - name: Prepare static site (app shell + PWA files)
         run: |
           mkdir -p _site
           cp index.html _site/index.html
+          cp manifest.webmanifest sw.js _site/
+          mkdir -p _site/docs/icons
+          cp docs/icons/*.png _site/docs/icons/
           touch _site/.nojekyll
 
       - uses: actions/configure-pages@v5
