@@ -190,14 +190,6 @@ npm run release       # 生成 release/ 下的单文件、zip 与 SHA256SUMS.txt
 - 单文件约 188 KB（未压缩）；图标为内联 SVG
 - 不抓取教务系统，不提供课程表 / 周课表功能
 
-## 路线图
-
-- [ ] 可选 PWA（manifest + Service Worker），需 http 托管
-- [ ] CSES 导出（与 ClassIsland 等桌面课表工具互通）
-- [ ] 批量导入支持更多表头同义词与 `XLSX`
-- [ ] 界面多语言（至少英文）
-- [ ] 源码拆分 + 零依赖构建脚本，输出仍是单文件
-
 ## 许可证
 
 [MIT](LICENSE) © 2026 Exam Schedule contributors
