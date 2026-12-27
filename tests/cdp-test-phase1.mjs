@@ -38,6 +38,17 @@ async function reloadClean(fixture) {
   else await ev(`localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(JSON.stringify(fixture))})`);
   await ev('location.reload()');
   await wait(750);
+  // Wait until the freshly loaded page has finished reading localStorage: on a slow runner
+  // the fixed sleep can end before the new document has run init(), so stateExpr would read
+  // the PREVIOUS page's localStorage (undefined on the first read after a fixture reload).
+  const want = fixture === undefined ? null : fixture.length;
+  for (let i = 0; i < 40; i++) {
+    try {
+      const n = await ev(`JSON.parse(localStorage.getItem(${JSON.stringify(KEY)}) || '[]').length`);
+      if (want === null || n === want || n >= want) break;
+    } catch (err) { /* navigation in progress */ }
+    await wait(120);
+  }
 }
 async function setFile(selector, fileName) {
   const doc = await send('DOM.getDocument', { depth: -1 });
@@ -351,7 +362,7 @@ await reloadClean([
   { id: 'locked-wrong', course: '误锁定考试', datetime: yd + 'T09:00', endTime: '11:00', location: '旧楼 101', type: '闭卷', status: 'completed', locked: true, manual: false }
 ]);
 s = await ev(stateExpr);
-check('Fixture starts locked', s.stored[0].locked === true && s.stored[0].status === 'completed', JSON.stringify(s.stored[0]));
+check('Fixture starts locked', !!s.stored[0] && s.stored[0].locked === true && s.stored[0].status === 'completed', JSON.stringify(s.stored[0] || s.stored));
 await click('.edit-btn', 320);
 await wait(300);
 await ev(`(() => {
@@ -362,7 +373,7 @@ await ev(`(() => {
 await wait(500);
 s = await ev(stateExpr);
 check('Correcting lock to a future schedule unlocks and resets to 未完成',
-  s.stored[0].locked === false && s.stored[0].status === 'pending' && s.stored[0].manual === false &&
+  !!s.stored[0] && s.stored[0].locked === false && s.stored[0].status === 'pending' && s.stored[0].manual === false &&
   s.stored[0].datetime === '2028-03-01T09:00' && s.toast === '已保存《误锁定考试》，已按新时间恢复为未完成',
   JSON.stringify({ stored: s.stored[0], toast: s.toast }));
 
@@ -376,7 +387,7 @@ await ev(`(() => { const el = document.querySelector('#endInput'); el.value = '1
 await wait(480);
 s = await ev(stateExpr);
 check('Editing locked exam but deadline stays past keeps it locked',
-  s.stored[0].locked === true && s.stored[0].status === 'completed' && s.stored[0].endTime === '12:00' && s.toast === '已保存《仍过期考试》',
+  !!s.stored[0] && s.stored[0].locked === true && s.stored[0].status === 'completed' && s.stored[0].endTime === '12:00' && s.toast === '已保存《仍过期考试》',
   JSON.stringify({ stored: s.stored[0], toast: s.toast }));
 
 // ---------- 10. Layout checks ----------

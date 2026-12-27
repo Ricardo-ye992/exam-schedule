@@ -63,9 +63,14 @@ export async function connect(harness) {
       if (msg.error) p.reject(new Error(msg.error.message)); else p.resolve(msg.result);
       return;
     }
-    if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
-    if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') errors.push(msg.params.entry.text);
-    if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') errors.push(msg.params.args.map((a) => a.value ?? a.description).join(' '));
+    // Tesseract's wasm build prints a few harmless "Warning: Parameter not found: …" lines
+    // from old traineddata; they can leak into other suites sharing this browser page, so they
+    // are never counted as page errors.
+    const ignore = (t) => /^Warning: Parameter not found: /.test(String(t));
+    const pushErr = (t) => { if (!ignore(t)) errors.push(t); };
+    if (msg.method === 'Runtime.exceptionThrown') pushErr(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
+    if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') pushErr(msg.params.entry.text);
+    if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') pushErr(msg.params.args.map((a) => a.value ?? a.description).join(' '));
     if (listeners.has(msg.method)) {
       const arr = listeners.get(msg.method);
       listeners.delete(msg.method);
