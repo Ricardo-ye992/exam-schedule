@@ -11,6 +11,52 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - (nothing yet)
 
+## [1.3.0] - 2026-12-27
+
+First batch of the remaining optimisation plan (U1, M5, M2, M4-rest, M6, V1, V2).
+
+### Added
+
+- **U1 — 批量导入 lives inside 添加考试**: the 添加考试 sheet's entry card now has two rows,
+  从图片识别 and 批量导入 (the old page-head button is gone, which also stops the mobile
+  summary line from wrapping). The edit sheet hides the bulk row; picking 批量导入 closes the
+  add sheet first. An empty timetable offers a secondary 「已有 CSV / 表格？批量导入考试」 link.
+- **M5 — backup source/version validation**: `parseBackupText` checks the `app` field (accepts
+  `exam-schedule` and the legacy `final-exam-schedule`) and `version`. A foreign app or a
+  backup newer than schema 2 is refused with a readable reason instead of silently dropping
+  unknown fields; bare arrays still import.
+- **M2 — stronger search**: matches course, type, **location and notes**; every hit gets a
+  `<mark>` in the card (highlighting splits the raw text and escapes each piece, so a search
+  term can never cut through an HTML entity); `/` focuses the search box and `n` opens 添加考试;
+  shortcuts are ignored while typing in a field or while a dialog is open.
+- **M6 — accessibility gate**: `tests/cdp-test-axe.mjs` (vendored axe-core 4.10.2, no network)
+  scans the home view, filter panel, add sheet, bulk sheet, print media and the dark add sheet
+  for serious/critical violations. Fixes it surfaced: `#activeChips` now has `role="group"`,
+  and the placeholder colour token meets 4.5:1 in both themes (light 0.86, dark 0.72 alpha).
+- **V1/V2 — installed PWAs learn about new releases**: `sw.js` carries `BUILD_VERSION`
+  (lint-enforced to equal `APP_VERSION`) and names its cache after it, so a release changes
+  the worker's bytes. Navigation requests are network-first (a refresh lands on the new HTML),
+  the rest of the shell stays cache-first for offline. A new worker waits instead of
+  `skipWaiting()`; the page listens for `updatefound` / `controllerchange` and shows
+  「发现新版本，刷新后生效」 with a 刷新 button that tells the worker to take over. Tab return
+  triggers `registration.update()`. First visits never show the toast.
+- **Tests**: new `cdp-test-v110.mjs` sections for M5/M2 and a `cdp-test-sw-update.mjs` suite
+  that serves a simulated release over a local http origin (20 suites, 440+ checks offline).
+
+### Changed
+
+- **M4-rest — tesseract.js 5.1.1 → 7.0.0**, with the new sha384 SRI for `tesseract.min.js`;
+  OCR suite passes 19/19 (harmless "Parameter not found" wasm warnings from the legacy
+  traineddata are filtered out of the console-error assertion). Docs/notices list 7.0.0.
+- Search placeholder and label mention location/notes and the `/` shortcut.
+- `README` feature table, `docs/ARCHITECTURE.md` dialog table and layout, screenshots.
+
+### Fixed
+
+- Page-head 批量导入 button pushed the summary line onto a second line at 390 px.
+- `#activeChips` flagged `aria-prohibited-attr` (aria-label on a role-less div).
+- Low-contrast date placeholder (4.22:1 / 4.33:1) in dark and light themes.
+
 ## [1.2.0] - 2026-12-27
 
 Polish release from the optimisation review: safe-editing guards (M3) and test-suite cleanup (S7).
@@ -117,7 +163,8 @@ First public release. Single-file, local-first exam timetable.
 - **Tests**: 18 browser suites (400+ assertions) driven over the Chrome
   DevTools Protocol plus a zero-dependency static lint.
 
-[Unreleased]: https://github.com/Ricardo-ye992/exam-schedule/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/Ricardo-ye992/exam-schedule/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.3.0
 [1.2.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.2.0
 [1.1.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.0.0

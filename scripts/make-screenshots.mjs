@@ -151,8 +151,10 @@ await shot('filter-panel.png');
 await ev(`document.querySelector('#filterClose').click()`);
 await wait(300);
 
-// 5) bulk import dialog with preview rows
+// 5) bulk import dialog with preview rows (entry: 添加考试 sheet → 批量导入 row)
 await ev(`document.querySelector('#filterClear').click()`);
+await ev(`document.querySelector('#openAddBtn').click()`);
+await wait(300);
 await ev(`document.querySelector('#openBulkBtn').click()`);
 await wait(420);
 await ev(`(() => { const t = document.querySelector('#bulkText'); t.value = ${JSON.stringify(BULK_TEXT)}; t.dispatchEvent(new Event('input', { bubbles: true })); })()`);

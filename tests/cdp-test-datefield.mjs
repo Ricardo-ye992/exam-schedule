@@ -132,7 +132,7 @@ const light = await ev(`(() => {
   const field = getComputedStyle(document.querySelector('#dateInput'));
   return { color: cs.color, bg: field.backgroundColor, display: getComputedStyle(ph.parentElement).display };
 })()`);
-check('Light theme shows placeholder with shared placeholder token', light.display === 'flex' && light.color === 'rgba(60, 60, 67, 0.76)', JSON.stringify(light));
+check('Light theme shows placeholder with shared placeholder token', light.display === 'flex' && light.color === 'rgba(60, 60, 67, 0.86)', JSON.stringify(light));
 await ev(`document.querySelector('.sheet-body').scrollTop = 160`);
 await wait(120);
 await shot('datefield-empty-light.png');

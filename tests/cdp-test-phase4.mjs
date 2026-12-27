@@ -72,6 +72,11 @@ async function click(sel, ms = 140) {
   await ev(`document.querySelector(${JSON.stringify(sel)}).click()`);
   await wait(ms);
 }
+// 批量导入 now lives inside the 添加考试 sheet: open the sheet, then press its bulk row.
+async function openBulk(ms = 300) {
+  await click('#openAddBtn', 240);
+  await click('#openBulkBtn', ms);
+}
 async function selectTerm(value) {
   await ev(`(() => { const s = document.querySelector('#termSelect'); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await wait(220);
@@ -401,7 +406,7 @@ check('Legacy exam saved without a term is auto-classified from its date (2026-2
 
 // season boundaries via bulk preview (Feb/Jul → spring, Aug → next autumn)
 await reloadFixture([]);
-await click('#openBulkBtn', 300);
+await openBulk(300);
 await setBulkText([
   '春季边界课程\t2027-02-01 09:00-11:00\t示例楼 216\t闭卷',
   '春季末课程\t2027-07-31 09:00-11:00\t示例楼 216\t闭卷',
@@ -417,7 +422,7 @@ await click('#cancelBulkBtn', 180);
 // D. Bulk import (CSV / TSV / plain text / ICS / file upload)
 // ============================================================
 await reloadFixture(BASE);
-await click('#openBulkBtn', 320);
+await openBulk(320);
 bs = await bulkSnap();
 check('Bulk dialog opens empty with paste + file modes in the footer card',
   bs.open && bs.title === '批量导入' && /列顺序不限/.test(bs.intro) && !bs.textHidden && !bs.fileHidden &&
@@ -452,7 +457,7 @@ check('Importing adds both exams with parsed fields, sorted and persisted',
   JSON.stringify({ open: bs.open, count: bs.stored.length, imp1, imp2, order, courses: bs.courses, toast: bs.toast }));
 
 // D2. TSV without header: duplicate (existing + in-batch) and invalid row
-await click('#openBulkBtn', 300);
+await openBulk(300);
 await setBulkText([
   '管理信息系统\t2027-01-11 09:00-11:00\t示例楼 209\t开卷\t2026-2027 秋',
   '审计学\t2027-01-14 14:00-16:00\t示例楼 210\t闭卷\t2026-2027 秋',
@@ -486,7 +491,7 @@ check('Import adds only the checked valid exam and reports skipped duplicates',
   JSON.stringify({ count: bs.stored.length, toast: bs.toast }));
 
 // D3. Only duplicates → import stays disabled
-await click('#openBulkBtn', 300);
+await openBulk(300);
 await setBulkText('示例课程甲\t2027-01-05 19:00-21:00\t示例楼 101\t闭卷\t2026-2027 秋');
 bs = await bulkSnap();
 check('All-duplicate input leaves import disabled',
@@ -519,7 +524,7 @@ await installDownloadStub();
 await click('#exportCalendarBtn', 220);
 const exportedIcs = await ev(`(async () => window.__blob ? await window.__blob.text() : '')()`);
 await reloadFixture([]);
-await click('#openBulkBtn', 300);
+await openBulk(300);
 await setBulkText(exportedIcs);
 bs = await bulkSnap();
 check('Exported .ics re-imports as 3 exams with 学期 and 备注 intact',
@@ -554,7 +559,7 @@ const rawIcs = [
   'END:VEVENT', 'END:VCALENDAR', ''
 ].join('\r\n');
 await reloadFixture([]);
-await click('#openBulkBtn', 300);
+await openBulk(300);
 await setBulkText(rawIcs);
 bs = await bulkSnap();
 check('Foreign .ics with UTC times, folded SUMMARY and escaped comma imports correctly',
@@ -569,7 +574,7 @@ const uploadPath = path.join(OUT, 'bulk-upload.csv');
 fs.writeFileSync(uploadPath, '\uFEFF课程名称,考试日期,开始时间,结束时间,考试地点,考试类型,学期,备注\r\n质量管理学,2027-01-19,09:00,11:00,示例楼 212,闭卷,2026-2027 秋,可带计算器\r\n', 'utf8');
 await click('#cancelBulkBtn', 200);
 await reloadFixture(BASE);
-await click('#openBulkBtn', 300);
+await openBulk(300);
 const doc = await send('DOM.getDocument', { depth: -1 });
 const fileInput = await send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: '#bulkFileInput' });
 await send('DOM.setFileInputFiles', { nodeId: fileInput.nodeId, files: [uploadPath.replace(/\\/g, '/')] });
@@ -595,7 +600,7 @@ await click('#typeFilter button[data-value="闭卷"]', 180);
 await click('#statusFilter button[data-value="未完成"]', 180);
 s = await snap();
 check('Filtered view prepared before bulk import', JSON.stringify(s.courses) === JSON.stringify(['示例课程甲']) && s.badge === '3', JSON.stringify(s.courses));
-await click('#openBulkBtn', 300);
+await openBulk(300);
 const panelAfterOpenBulk = await ev(`!document.querySelector('#filterPanel').hidden`);
 await setBulkText('毕业设计汇报,2027-06-20 09:00-11:00,示例楼报告厅,汇报,2026-2027 春');
 await click('#bulkImportBtn', 520);

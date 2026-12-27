@@ -2,12 +2,19 @@
  * Exam Schedule — service worker (PWA offline shell).
  *
  * Registered only from http(s) pages; the single-file file:// copy never registers it.
- * Strategy: cache-first for the app shell so the installed app opens offline; network
- * refreshes the shell in the background on every successful fetch. Bump CACHE_VERSION
- * whenever the shell files change (index.html reads APP_VERSION and does that for you
- * via the `?v=` query on registration, see registerServiceWorker() in index.html).
+ *
+ * VERSIONING (v1.3.0): BUILD_VERSION mirrors package.json / APP_VERSION (scripts/lint.mjs
+ * fails when they drift). A release changes it, which changes this file's bytes, so the
+ * browser installs the new worker on its next update check. The cache name follows the
+ * version, and old caches are dropped on activate.
+ *
+ * Strategy: network-first for navigations (a refresh always sees a freshly published
+ * index.html), cache-first for the static shell so the installed app opens offline.
+ * A new worker waits (no unconditional skipWaiting) until the page tells it to take
+ * over — the page shows a 「发现新版本，刷新后生效」 toast with a 刷新 button.
  */
-const CACHE_VERSION = 'exam-schedule-v1';
+const BUILD_VERSION = '1.3.0';
+const CACHE_VERSION = 'exam-schedule-' + BUILD_VERSION;
 const SHELL = [
   './',
   './index.html',
@@ -22,8 +29,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_VERSION)
       .then((cache) => cache.addAll(SHELL))
-      .then(() => self.skipWaiting())
-      .catch(() => self.skipWaiting())
+      .catch(() => {})
   );
 });
 
@@ -40,6 +46,21 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // never intercept the OCR CDN
+
+  const isNavigation = req.mode === 'navigate' || url.pathname === '/' || /\/index\.html$/.test(url.pathname);
+  if (isNavigation) {
+    // Network-first: a reload after a release must land on the new index.html.
+    event.respondWith(
+      fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_VERSION).then((cache) => cache.put(req, copy)).catch(() => {});
+        }
+        return res;
+      }).catch(() => caches.match(req, { ignoreSearch: true }).then((cached) => cached || caches.match('./')))
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {

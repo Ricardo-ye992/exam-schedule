@@ -52,7 +52,7 @@
   /* Labels */
   --label: #000000;
   --label-2: rgba(60, 60, 67, 0.80);
-  --placeholder: rgba(60, 60, 67, 0.76);
+  --placeholder: rgba(60, 60, 67, 0.86);
   --separator: rgba(60, 60, 67, 0.29);
 
   /* Fills & controls */
@@ -119,7 +119,7 @@
 
   --label: #ffffff;
   --label-2: rgba(235, 235, 245, 0.60);
-  --placeholder: rgba(235, 235, 245, 0.60);
+  --placeholder: rgba(235, 235, 245, 0.72);
   --separator: rgba(84, 84, 88, 0.60);
 
   --fill: rgba(120, 120, 128, 0.36);
@@ -828,6 +828,12 @@ html.dialog-open, html.dialog-open body { overflow: hidden; }
   gap: 8px;
   min-width: 0;
 }
+.search-mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: var(--accent-tint);
+  color: inherit;
+}
 .exam-course {
   margin: 0;
   color: var(--label);
@@ -1006,6 +1012,25 @@ html.dialog-open, html.dialog-open body { overflow: hidden; }
 }
 
 /* ---------- Empty states ---------- */
+.empty-alt {
+  margin: 4px 0 0;
+  color: var(--label-2);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.link-btn:hover { color: var(--accent-hover); }
+.link-btn:focus-visible { outline: 2px solid var(--accent-fill); outline-offset: 2px; border-radius: 4px; }
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -1382,6 +1407,8 @@ dialog::backdrop {
   gap: 8px 12px;
 }
 .ocr-trigger { padding: 0 14px; }
+.bulk-import-row { margin-top: 8px; }
+.bulk-import-row[hidden] { display: none; }
 .ocr-note {
   flex: 1 1 160px;
   color: var(--label-2);
@@ -2042,14 +2069,13 @@ dialog::backdrop {
           <p class="page-summary" id="pageSummary">正在整理考试安排…</p>
           <p class="print-meta" id="printMeta" aria-hidden="true"></p>
         </div>
-        <button class="btn btn--tinted page-head-action" type="button" id="openBulkBtn" title="批量导入 CSV / 表格文本 / .ics">批量导入考试</button>
       </header>
 
       <div class="controls">
         <div class="search-box" role="search">
           <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <label class="visually-hidden" for="searchInput">搜索课程名称或考试类型</label>
-          <input class="search-input" id="searchInput" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="搜索课程名称或考试类型" aria-controls="examList">
+          <label class="visually-hidden" for="searchInput">搜索课程名称、地点、备注或考试类型</label>
+          <input class="search-input" id="searchInput" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="搜索课程名称、地点、备注或考试类型（按 / 聚焦）" aria-controls="examList">
           <button class="search-clear" type="button" id="searchClear" aria-label="清除搜索" title="清除搜索" hidden>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
@@ -2104,7 +2130,7 @@ dialog::backdrop {
       <div class="results-bar">
         <div class="results-left">
           <p class="results-count" id="resultSummary" role="status" aria-live="polite">共 0 场考试</p>
-          <div class="active-chips" id="activeChips" aria-label="已生效的筛选条件"></div>
+          <div class="active-chips" id="activeChips" role="group" aria-label="已生效的筛选条件"></div>
         </div>
         <div class="results-meta">
           <p class="stats-line" id="statsLine" hidden></p>
@@ -2209,6 +2235,13 @@ dialog::backdrop {
             从图片识别
           </button>
           <span class="ocr-note">图片仅在本机识别，首次使用需联网加载中文模型；结果请核对后再添加。</span>
+        </div>
+        <div class="ocr-import-head bulk-import-row" id="bulkImportRow">
+          <button class="btn btn--tinted ocr-trigger" type="button" id="openBulkBtn" title="批量导入 CSV / 表格文本 / .ics">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            批量导入
+          </button>
+          <span class="ocr-note">粘贴 CSV / 表格文本，或读取 .csv / .txt / .ics 文件；先预览再确认。</span>
         </div>
         <input type="file" id="ocrFile" accept="image/jpeg,image/png,image/webp" hidden>
         <div class="ocr-preview" id="ocrPreview" hidden>
@@ -2413,7 +2446,7 @@ dialog::backdrop {
   'use strict';
 
   /* ---------------- Constants & initial exam data ---------------- */
-  const APP_VERSION = '1.2.0';
+  const APP_VERSION = '1.3.0';
   const STORAGE_KEY = 'final-exam-schedule-v2';
   const LEGACY_STORAGE_KEY = 'final-exam-schedule-v1';
   const LEGACY_SEED_IDS = ['seed-math', 'seed-english', 'seed-ds', 'seed-linear', 'seed-marx', 'seed-se'];
@@ -2673,8 +2706,20 @@ dialog::backdrop {
 
   function examMatches(exam, tokens) {
     if (!tokens.length) return true;
-    const haystack = (exam.course + ' ' + exam.type).toLowerCase();
+    const haystack = (exam.course + ' ' + exam.type + ' ' + exam.location + ' ' + (exam.notes || '')).toLowerCase();
     return tokens.every(function (token) { return haystack.indexOf(token) !== -1; });
+  }
+
+  // Wraps every occurrence of the active search tokens in <mark>. Splits the RAW text and
+  // escapes each piece, so a token can never cut through an HTML entity ("amp" in &amp;).
+  function highlightText(rawText) {
+    const text = String(rawText == null ? '' : rawText);
+    const tokens = tokenize(state.query);
+    if (!tokens.length || !text) return esc(text);
+    const re = new RegExp('(' + tokens.map(function (t) { return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')', 'gi');
+    return text.split(re).map(function (part, i) {
+      return i % 2 === 1 ? '<mark class="search-mark">' + esc(part) + '</mark>' : esc(part);
+    }).join('');
   }
 
   function getVisibleExams() {
@@ -2705,7 +2750,7 @@ dialog::backdrop {
     return '' +
       '<article class="exam-card' + (done ? ' is-completed' : '') + '" data-id="' + esc(exam.id) + '">' +
         '<div class="exam-head">' +
-          '<h3 class="exam-course">' + esc(exam.course) + '</h3>' +
+          '<h3 class="exam-course">' + highlightText(exam.course) + '</h3>' +
           '<span class="type-badge"><span class="type-dot" data-type="' + exam.type + '" aria-hidden="true"></span>' + exam.type + '</span>' +
           '<div class="card-actions">' +
             '<button type="button" class="icon-btn edit-btn" data-action="edit" data-id="' + esc(exam.id) + '" aria-label="修改考试：' + esc(exam.course) + '" title="修改考试">' + icon('pencil') + '</button>' +
@@ -2717,10 +2762,10 @@ dialog::backdrop {
             '<time datetime="' + exam.datetime + '"><span class="visually-hidden">考试时间：</span>' + formatFullTime(exam) + '</time>' +
           '</p>' +
           '<p class="exam-where">' + icon('pin', 'exam-icon') +
-            '<span><span class="visually-hidden">考试地点：</span>' + esc(exam.location) + '</span>' +
+            '<span><span class="visually-hidden">考试地点：</span>' + highlightText(exam.location) + '</span>' +
           '</p>' +
           (exam.notes ? '<p class="exam-notes">' + icon('note', 'exam-icon') +
-            '<span><span class="visually-hidden">备注：</span>' + esc(exam.notes) + '</span>' +
+            '<span><span class="visually-hidden">备注：</span>' + highlightText(exam.notes) + '</span>' +
           '</p>' : '') +
         '</div>' +
         '<div class="exam-foot">' +
@@ -2759,6 +2804,7 @@ dialog::backdrop {
           '<h2 class="empty-title">还没有考试安排</h2>' +
           '<p class="empty-text">添加第一场考试，时间表会自动按日期排好。</p>' +
           '<button class="btn btn--tinted" type="button" data-action="add">' + icon('calendarPlus') + '添加第一场考试</button>' +
+          '<p class="empty-alt">已有 CSV / 表格？<button class="link-btn" type="button" data-action="bulk-import">批量导入考试</button></p>' +
         '</div>';
     }
     return '' +
@@ -3204,8 +3250,28 @@ dialog::backdrop {
     if (event.key === 'Escape' && !filterPanel.hidden) {
       event.preventDefault();
       closeFilterPanel(true);
+      return;
+    }
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    const target = event.target;
+    const tag = target && target.tagName ? target.tagName.toUpperCase() : '';
+    const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (target && target.isContentEditable);
+    if (dialogOpen()) return;
+    if (event.key === '/' && !typing) {
+      event.preventDefault();
+      // Focus on the next task: the keypress that triggered us must not land in the box.
+      window.setTimeout(function () {
+        searchInput.focus();
+        if (typeof searchInput.select === 'function') searchInput.select();
+      }, 0);
+    } else if ((event.key === 'n' || event.key === 'N') && !typing) {
+      event.preventDefault();
+      openAddBtn.click();
     }
   });
+  function dialogOpen() {
+    return !!document.querySelector('dialog[open]');
+  }
   activeChipsEl.addEventListener('click', function (event) {
     const btn = event.target.closest('[data-chip]');
     if (!btn) return;
@@ -3293,6 +3359,8 @@ dialog::backdrop {
       openDeleteDialog(actionEl.dataset.id);
     } else if (action === 'add') {
       openAddDialog();
+    } else if (action === 'bulk-import') {
+      openBulkDialog('paste');
     } else if (action === 'reset-filters') {
       resetFilters();
       searchInput.focus();
@@ -3363,6 +3431,11 @@ dialog::backdrop {
     intro: '修改后会自动重新排序，并同步更新下一场考试与日历。'
   };
 
+  function setBulkImportRowVisible(visible) {
+    const row = $('#bulkImportRow');
+    if (row) row.hidden = !visible;
+  }
+
   function setDialogCopy(copy) {
     dialogTitle.textContent = copy.title;
     dialogSubmit.textContent = copy.submit;
@@ -3428,6 +3501,7 @@ dialog::backdrop {
     formType = '闭卷';
     setSegmentedValue(formTypeEl, '闭卷');
     setDialogCopy(ADD_COPY);
+    setBulkImportRowVisible(true);
     captureFormBaseline();
     showExamDialog();
   }
@@ -3450,6 +3524,7 @@ dialog::backdrop {
     setSegmentedValue(formTypeEl, exam.type);
     syncDateDisplay();
     setDialogCopy(EDIT_COPY);
+    setBulkImportRowVisible(false);
     captureFormBaseline();
     showExamDialog();
   }
@@ -3545,11 +3620,11 @@ dialog::backdrop {
   });
 
   /* ---------------- OCR import (on-demand local engine) ---------------- */
-  const OCR_VERSION = '5.1.1';
+  const OCR_VERSION = '7.0.0';
   const OCR_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@' + OCR_VERSION + '/dist/tesseract.min.js';
-  // Subresource Integrity for the pinned main script (sha384 of tesseract.js@5.1.1/dist/tesseract.min.js).
+  // Subresource Integrity for the pinned main script (sha384 of tesseract.js@7.0.0/dist/tesseract.min.js).
   // Worker / wasm / traineddata are fetched by Tesseract itself, so the pin + this hash are the guard.
-  const OCR_CDN_SRI = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
+  const OCR_CDN_SRI = 'sha384-2BQ3U3OdKOb0Uczxqr41I9UvZkzr4V9Hv8uSzMMZAlmhsFClvdZX5wi5fDCzG+tM';
   const OCR_WORKER_PATH = 'https://cdn.jsdelivr.net/npm/tesseract.js@' + OCR_VERSION + '/dist/worker.min.js';
   const OCR_CORE_PATH = 'https://cdn.jsdelivr.net/npm/tesseract.js-core@' + OCR_VERSION;
   const OCR_LANG_PATH = 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/chi_sim/4.0.0_best_int';
@@ -4314,6 +4389,9 @@ dialog::backdrop {
 
   /* ---------------- Backup export / import ---------------- */
   const BACKUP_APP = 'exam-schedule';
+  const BACKUP_VERSION = 2;
+  // v1 backups (and the fixtures written by older builds) carried the historical app name.
+  const BACKUP_APP_ALIASES = [BACKUP_APP, 'final-exam-schedule'];
   const exportBackupBtn = $('#exportBackupBtn');
   const importBackupBtn = $('#importBackupBtn');
   const importBackupInput = $('#importBackupInput');
@@ -4332,7 +4410,7 @@ dialog::backdrop {
   function buildBackupPayload() {
     return {
       app: BACKUP_APP,
-      version: 2,
+      version: BACKUP_VERSION,
       exportedAt: new Date().toISOString(),
       exams: state.exams.map(normalizeExam).filter(Boolean)
     };
@@ -4372,6 +4450,21 @@ dialog::backdrop {
   function parseBackupText(text) {
     let data;
     try { data = JSON.parse(text); } catch (err) { return { error: '备份文件不是有效的 JSON' }; }
+    // A bare array is accepted for older hand-written backups; wrapped files must say who
+    // wrote them and at which schema version, and a newer version is refused instead of
+    // silently dropping fields this build does not know.
+    if (data && !Array.isArray(data) && typeof data === 'object' && data.app !== undefined) {
+      if (BACKUP_APP_ALIASES.indexOf(String(data.app)) === -1) {
+        return { error: '这个文件不是 Exam Schedule 的备份（app 字段为「' + String(data.app).slice(0, 40) + '」）' };
+      }
+      const ver = Number(data.version);
+      if (!isFinite(ver) || ver < 1) {
+        return { error: '备份文件缺少有效的 version 字段' };
+      }
+      if (ver > BACKUP_VERSION) {
+        return { error: '这份备份来自更新的版本（version ' + ver + '，本页面只支持到 ' + BACKUP_VERSION + '），请先更新页面后再导入' };
+      }
+    }
     const rawExams = Array.isArray(data) ? data : (data && Array.isArray(data.exams) ? data.exams : null);
     if (!rawExams) return { error: '备份文件格式不正确' };
     const seen = {};
@@ -4880,7 +4973,12 @@ dialog::backdrop {
     renderAll();
     showToast('已批量导入 ' + chosen.length + ' 场考试' + (dupCount ? '，跳过 ' + dupCount + ' 场重复' : ''));
   }
-  openBulkBtn.addEventListener('click', function () { openBulkDialog('paste'); });
+  // 批量导入 now lives inside the add sheet: the add sheet closes first (force = skip the draft
+  // guard, the user picked another way in), then the bulk sheet opens on top of the list.
+  openBulkBtn.addEventListener('click', function () {
+    if (examDialog.open) closeAddDialog(true);
+    openBulkDialog('paste');
+  });
   cancelBulkBtn.addEventListener('click', function () { if (bulkDialog.open) bulkDialog.close(); });
   bulkDialog.addEventListener('click', function (event) {
     if (event.target === bulkDialog) bulkDialog.close();
@@ -5411,6 +5509,27 @@ dialog::backdrop {
   // PWA: the manifest link and the service worker only make sense over http(s). A static
   // <link rel="manifest"> would make file:// copies log a CORS error, so both are attached
   // from script only when the page is served by an http(s) origin.
+  // A new service worker only counts as an update when it belongs to a DIFFERENT build than this
+  // page: the first-ever visit also fires updatefound (no controller yet) and must stay silent.
+  let updateToastShown = false;
+  function showUpdateToast(worker) {
+    if (updateToastShown) return;
+    updateToastShown = true;
+    showToast('发现新版本，刷新后生效', {
+      actionLabel: '刷新',
+      duration: 12000,
+      onAction: function () {
+        try { if (worker) worker.postMessage('SKIP_WAITING'); } catch (err) { /* worker already gone */ }
+        // Reload once the new worker takes over; if it never does, reload anyway so a stuck
+        // waiting worker can never leave the user without a way forward.
+        let reloaded = false;
+        const doReload = function () { if (!reloaded) { reloaded = true; location.reload(); } };
+        if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', doReload, { once: true });
+        window.setTimeout(doReload, 1200);
+      }
+    });
+  }
+
   function registerServiceWorker() {
     if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
     try {
@@ -5423,7 +5542,31 @@ dialog::backdrop {
     } catch (err) { /* manifest is optional */ }
     if (!('serviceWorker' in navigator)) return;
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () { /* offline / blocked: page still works */ });
+      // sw.js carries BUILD_VERSION inside its own bytes; no query is needed for the browser
+      // to notice a new build (a ?v= query would pin update checks to the OLD url forever).
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        function maybeOffer(worker) {
+          // Only when this page is already controlled: an uncontrolled first load is not an update.
+          if (worker && worker.state === 'installed' && navigator.serviceWorker.controller) showUpdateToast(worker);
+        }
+        if (reg.waiting) maybeOffer(reg.waiting);
+        reg.addEventListener('updatefound', function () {
+          const installing = reg.installing;
+          if (!installing) return;
+          installing.addEventListener('statechange', function () { maybeOffer(installing); });
+          maybeOffer(installing);
+        });
+        // Long-lived tabs: ask the browser to check for a new worker when the tab returns.
+        document.addEventListener('visibilitychange', function () {
+          if (!document.hidden) reg.update().catch(function () { /* offline */ });
+        });
+      }).catch(function () { /* offline / blocked: page still works */ });
+      // Another tab clicked 刷新 and the new worker took over here: offer the same toast.
+      if (navigator.serviceWorker.controller) {
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (!updateToastShown) showUpdateToast(null);
+        });
+      }
     });
   }
 

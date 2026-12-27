@@ -26,7 +26,7 @@ Exam Schedule is a **single HTML file with no backend**. It does not transmit ex
 - **Storage**: all data stays in `localStorage` under `final-exam-schedule-*` keys.
   Clearing site data deletes everything; export a JSON backup to keep a copy.
 - **Network**: the only outbound requests are the pinned OCR assets from
-  `cdn.jsdelivr.net` (`tesseract.js@5.1.1`, `tesseract.js-core@5.1.1`,
+  `cdn.jsdelivr.net` (`tesseract.js@7.0.0`, `tesseract.js-core@7.0.0`,
   `@tesseract.js-data/chi_sim@4.0.0_best_int`), loaded only after the user clicks
   「从图片识别」. No analytics, no remote fonts, no other scripts.
 - **OCR images** are processed on a local canvas and never uploaded.

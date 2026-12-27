@@ -114,6 +114,69 @@ check('Debounced search filters to the matching course after the delay',
 await ev(`document.querySelector('#searchClear').click()`);
 await wait(160);
 
+// ---------- 4b. M2: search matches location / notes and highlights hits safely ----------
+async function searchFor(q) {
+  await ev(`(() => { const el = document.querySelector('#searchInput'); el.value = ${JSON.stringify(q)}; el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await wait(140);
+  return ev(`({
+    courses: [...document.querySelectorAll('.exam-card')].map(c => c.querySelector('.exam-course').textContent),
+    wheres: [...document.querySelectorAll('.exam-where')].map(e => e.textContent.replace(/\\s+/g, ' ').trim()),
+    summary: document.querySelector('#resultSummary').textContent,
+    marks: [...document.querySelectorAll('.exam-card mark')].map(m => m.textContent)
+  })`);
+}
+s = await searchFor('示例楼 202');
+check('Search matches the exam location', JSON.stringify(s.courses) === JSON.stringify(['示例课程乙']) && s.marks.includes('示例楼') && s.marks.includes('202'), JSON.stringify(s));
+s = await searchFor('2027');
+check('Year-like tokens still only match content fields (not the term)', s.courses.length === 0, JSON.stringify(s));
+
+// seed a note + a markup-ish course, then reload
+await ev(`(() => {
+  const list = JSON.parse(localStorage.getItem('${KEY}') || '[]');
+  list.push({ id: 'm2-note', course: '带备注课程', datetime: '2027-01-09T09:00', endTime: '11:00', location: '备注楼 1', type: '闭卷', status: 'pending', locked: false, term: '2026-2027 秋', notes: '可带计算器与公式表' });
+  list.push({ id: 'm2-xss', course: 'A&amp;B <b x=1>', datetime: '2027-01-10T09:00', endTime: '11:00', location: 'X楼 1', type: '闭卷', status: 'pending', locked: false, term: '2026-2027 秋', notes: 'amp sample' });
+  localStorage.setItem('${KEY}', JSON.stringify(list));
+})()`);
+await ev(`location.reload()`);
+await wait(700);
+s = await searchFor('计算器');
+check('Search matches a note and highlights the note hit', JSON.stringify(s.courses) === JSON.stringify(['带备注课程']) && s.marks.includes('计算器'), JSON.stringify(s));
+s = await searchFor('amp');
+const xss = await ev(`({ xss: window.__xss || 0, htmlish: document.querySelectorAll('.exam-card img, .exam-card b[x]').length, text: document.querySelector('.exam-card[data-id="m2-xss"] .exam-course').textContent })`);
+check('Highlight escapes raw markup: no injected element, entity text preserved literally, <mark> around the hit',
+  xss.xss === 0 && xss.htmlish === 0 && xss.text === 'A&amp;B <b x=1>' && s.marks.includes('amp'), JSON.stringify({ xss, s: s.marks }));
+// Note: the DOM textContent decodes one level of entities, so the expected literal is what the page shows.
+await ev(`document.querySelector('#searchClear').click()`);
+await wait(160);
+
+// ---------- 4c. M2: / focuses the search box, n opens the add sheet, typing in a field does neither ----------
+await send('Input.dispatchKeyEvent', { type: 'keyDown', key: '/', code: 'Slash', windowsVirtualKeyCode: 191 });
+await send('Input.dispatchKeyEvent', { type: 'keyUp', key: '/', code: 'Slash', windowsVirtualKeyCode: 191 });
+await wait(200);
+let keys = await ev(`({ active: document.activeElement && document.activeElement.id, inSearch: document.activeElement === document.querySelector('#searchInput'), val: document.querySelector('#searchInput').value })`);
+check('Pressing / focuses the search box without typing a slash into it',
+  keys.inSearch && keys.val === '', JSON.stringify(keys));
+await ev(`document.querySelector('#searchInput').blur()`);
+await wait(100);
+await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'n', code: 'KeyN', windowsVirtualKeyCode: 78 });
+await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'n', code: 'KeyN', windowsVirtualKeyCode: 78 });
+await wait(300);
+let nDialog = await ev(`({ open: document.querySelector('#examDialog').open, title: document.querySelector('#dialogTitle').textContent, course: document.querySelector('#courseInput').value })`);
+check('Pressing n opens the 添加考试 sheet', nDialog.open && nDialog.title === '添加考试' && nDialog.course === '', JSON.stringify(nDialog));
+// while typing inside the form, "n" must stay a plain character, and "/" must not steal focus
+await ev(`document.querySelector('#courseInput').focus()`);
+await send('Input.dispatchKeyEvent', { type: 'char', key: 'n', text: 'n', code: 'KeyN', windowsVirtualKeyCode: 78 });
+await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'n', code: 'KeyN', windowsVirtualKeyCode: 78 });
+await wait(120);
+let typed = await ev(`({ course: document.querySelector('#courseInput').value, open: document.querySelector('#examDialog').open, active: document.activeElement && document.activeElement.id })`);
+check('Typing n inside a text field does not re-trigger the shortcut', typed.course === 'n' && typed.open && typed.active === 'courseInput', JSON.stringify(typed));
+await ev(`document.querySelector('#cancelAddBtn').click()`);
+await wait(200);
+await ev(`document.querySelector('#confirmDiscardBtn').click()`);
+await wait(200);
+await ev(`localStorage.clear(); location.reload();`);
+await wait(360);
+
 // ---------- 5. Unsaved exam form asks before discarding ----------
 await ev(`document.querySelector('#openAddBtn').click()`);
 await wait(260);
@@ -197,6 +260,46 @@ s = await ev(`({ overwrite: document.querySelector('#overwriteDialog').open, bac
 check('覆盖导入 replaces the timetable after the second confirmation',
   !s.overwrite && !s.backup && s.cards === 2 && s.stored === 2 && JSON.stringify(s.courses) === JSON.stringify(['覆盖课程一', '覆盖课程二']),
   JSON.stringify(s));
+await ev(`localStorage.clear(); location.reload();`);
+await wait(320);
+
+// ---------- 7. M5: backup app / version validation ----------
+// A foreign app or a future schema version is refused with a readable reason instead of being
+// imported silently; a bare array (legacy hand-written backups) still goes through.
+const backupFiles = {
+  'v110-foreign-app.json': { app: 'other-app', version: 2, exams: [{ course: '不该导入', datetime: '2027-02-01T09:00', endTime: '11:00', location: 'A101', type: '闭卷' }] },
+  'v110-future-version.json': { app: 'exam-schedule', version: 99, exams: [{ course: '未来版本', datetime: '2027-02-01T09:00', endTime: '11:00', location: 'A101', type: '闭卷' }] },
+  'v110-no-version.json': { app: 'exam-schedule', exams: [{ course: '没有版本', datetime: '2027-02-01T09:00', endTime: '11:00', location: 'A101', type: '闭卷' }] },
+  'v110-bare-array.json': [{ id: 'bare-1', course: '裸数组课程', datetime: '2027-02-05T09:00', endTime: '11:00', location: 'B202', type: '开卷', status: 'pending', locked: false }],
+  'v110-legacy-app.json': { app: 'final-exam-schedule', version: 2, exams: [{ id: 'leg-1', course: '旧名备份课程', datetime: '2027-02-06T09:00', endTime: '11:00', location: 'C303', type: '闭卷', status: 'pending', locked: false }] }
+};
+for (const [name, payload] of Object.entries(backupFiles)) {
+  fs.writeFileSync(path.join(OUT, name), JSON.stringify(payload));
+}
+for (const [file, toastPart, courses] of [
+  ['v110-foreign-app.json', '不是 Exam Schedule 的备份', 0],
+  ['v110-future-version.json', '来自更新的版本（version 99', 0],
+  ['v110-no-version.json', '缺少有效的 version 字段', 0],
+  ['v110-bare-array.json', null, 1],
+  ['v110-legacy-app.json', null, 1]
+]) {
+  await ev(`localStorage.clear(); location.reload();`);
+  await wait(300);
+  await ev(`document.querySelector('#importBackupBtn').click()`);
+  await wait(100);
+  await setFixtureFile('#importBackupInput', file);
+  await wait(420);
+  const r = await ev(`({ backupOpen: document.querySelector('#backupDialog').open, toast: document.querySelector('#toastText').textContent, cards: document.querySelectorAll('.exam-card').length })`);
+  if (toastPart) {
+    check('Backup rejected: ' + file, !r.backupOpen && r.toast.indexOf(toastPart) !== -1 && r.toast.indexOf('未导入任何数据') !== -1 && r.cards === 3, JSON.stringify(r));
+  } else {
+    check('Backup accepted: ' + file, r.backupOpen && r.toast === '' && r.cards === 3, JSON.stringify(r));
+    await ev(`document.querySelector('#mergeBackupBtn').click()`);
+    await wait(380);
+    const after = await ev(`({ cards: document.querySelectorAll('.exam-card').length, courses: [...document.querySelectorAll('.exam-course')].map(e => e.textContent) })`);
+    check('Merged after validation: ' + file, after.cards === 3 + courses && after.courses.length === 3 + courses, JSON.stringify(after));
+  }
+}
 await ev(`localStorage.clear(); location.reload();`);
 await wait(320);
 

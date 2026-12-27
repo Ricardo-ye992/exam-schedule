@@ -86,7 +86,7 @@ on every `persistExams()`, on a timer, on `visibilitychange`, and at init.
 
 | Dialog | Purpose | Notes |
 | --- | --- | --- |
-| `#examDialog` | add / edit an exam | `requestSubmit` goes through `validateExamForm()`; `commitExam()` handles duplicate/overlap prompts (`#conflictDialog`) |
+| `#examDialog` | add / edit an exam | `requestSubmit` goes through `validateExamForm()`; `commitExam()` handles duplicate/overlap prompts (`#conflictDialog`); the entry card holds two rows — 从图片识别 (`#ocrTrigger`) and 批量导入 (`#openBulkBtn`, hidden in edit mode via `setBulkImportRowVisible(false)`) |
 | `#deleteDialog` | confirm delete | 5 s undo toast (`showToast(..., { actionLabel, onAction })`) |
 | `#backupDialog` | import JSON: merge / overwrite | `parseBackupText()` → `applyImport(mode)` |
 | `#bulkDialog` | bulk import + OCR queue | `openBulkDialog('paste' \| 'ocr')`; paste text, file pick or OCR results |
@@ -135,6 +135,21 @@ the filter panel is open.
 - `scheduleReminderTimer()` arms a timeout for the next threshold; a 60 s interval and
   `visibilitychange` act as backstops.
 
+## Service worker & updates (v1.3.0)
+
+- `sw.js` carries `const BUILD_VERSION = 'x.y.z'` (lint fails if it drifts from `package.json`);
+  `CACHE_VERSION = 'exam-schedule-' + BUILD_VERSION` names the cache, so a release changes the
+  worker's bytes and the browser installs the new one on the next update check.
+- Navigations (`mode === 'navigate'`, `/`, `index.html`) are **network-first** with a cache
+  fallback; the rest of the shell stays cache-first. Old caches are deleted on `activate`.
+- `install` never calls `skipWaiting()`: a new worker waits until the page posts `SKIP_WAITING`
+  (the 「刷新」 button of the update toast). `registerServiceWorker()` listens to `updatefound`
+  (`statechange === 'installed'` while a controller exists) and `controllerchange`, shows
+  「发现新版本，刷新后生效」, and calls `registration.update()` when the tab becomes visible.
+  An uncontrolled first load never shows the toast.
+- Never register `sw.js?v=<version>`: that pins the browser's update check to the old URL and
+  the update would never be noticed.
+
 ## Storage keys
 
 | Key | Owner |
@@ -178,6 +193,8 @@ overwrite confirmation).
 | `scripts/gen-ocr-fixtures.mjs` | Draws the four OCR fixture images in `tests/fixtures/` with a headless canvas |
 | `tests/harness.mjs` | Resolves paths, seeds `tests/out`, locates/starts a headless Chromium, exposes the DevTools endpoint; `makeReloadSafeEv(rawEv)` wraps a page evaluator so `location.reload()` waits for the fresh document to finish `init()` instead of sleeping a fixed time |
 | `tests/cdp-client.mjs` | Shared DevTools client: connects to the page target, tracks pending calls, collects `errors`, exposes `send` / `waitEvent` / `ev` and the frozen clock (`CLOCK_SHIM_SOURCE` / `FROZEN_NOW`) |
+| `tests/cdp-test-sw-update.mjs` | Serves a simulated release over a local http origin and checks V1/V2: new BUILD_VERSION → reload lands on new HTML → update toast → 刷新 → new worker, old caches dropped, user data kept |
+| `tests/cdp-test-axe.mjs` + `tests/vendor/axe.min.js` | Accessibility gate with vendored axe-core 4.10.2 (no network): home, filter panel, add sheet, bulk sheet, print, dark add sheet — no serious/critical violations |
 | `.editorconfig` | Editor defaults matching `.gitattributes` (LF, 2-space indent, trim trailing whitespace) |
 | `tests/run-all.mjs` | Runs every suite (OCR is opt-in via `--ocr`), aggregates `SUMMARY` lines, exits non-zero on failure |
 | `manifest.webmanifest`, `sw.js`, `docs/icons/` | PWA: installable shell + offline cache. `index.html` injects the manifest link and registers the worker only on http(s); `file://` never touches them |

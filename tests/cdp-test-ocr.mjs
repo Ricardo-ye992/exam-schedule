@@ -231,7 +231,10 @@ for (const w of [320, 390, 700, 1440]) {
   await wait(150);
 }
 
-check('No console / runtime errors', errors.length === 0, JSON.stringify(errors));
+// Tesseract 7's wasm build prints a few "Warning: Parameter not found: …" lines from old
+// traineddata while loading — harmless engine chatter, not a page error. Everything else counts.
+const realErrors = errors.filter(e => !/^Warning: Parameter not found: /.test(String(e)));
+check('No console / runtime errors', realErrors.length === 0, JSON.stringify(realErrors.slice(0, 5)));
 const failed = results.filter(x => !x.pass);
 console.log(`\nSUMMARY: ${results.length - failed.length}/${results.length} passed`);
 if (failed.length) failed.forEach(x => console.log('FAILED -> ' + x.name + ' :: ' + x.detail));

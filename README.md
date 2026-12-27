@@ -3,7 +3,7 @@
 > 一个**单文件、本地优先**的考试时间表：双击 HTML 就能用，数据只保存在你自己的浏览器里——没有账号、没有后端、没有广告、没有统计上报。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.2.0-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.0-informational)](CHANGELOG.md)
 [![No dependencies](https://img.shields.io/badge/runtime-zero%20dependencies-brightgreen)](THIRD-PARTY-NOTICES.md)
 
 中文 · [English summary ↓](#english-summary) · **在线体验**：<https://ricardo-ye992.github.io/exam-schedule/>（可「添加到主屏幕」离线使用）
@@ -25,16 +25,16 @@
 
 | 模块 | 能做什么 |
 | --- | --- |
-| 录入 | 手动添加；**从图片识别**（本地 OCR，识别后预填表单，人工确认）；**批量导入**（粘贴 CSV/表格文本或读取 `.csv` / `.txt` / `.ics`，预览勾选后一次加入） |
+| 录入 | 打开「添加考试」：手动填写，或用顶部的**从图片识别**（本地 OCR，识别后预填表单，人工确认）与**批量导入**（粘贴 CSV/表格文本或读取 `.csv` / `.txt` / `.ics`，预览勾选后一次加入）；空列表里也有批量导入入口 |
 | 查看 | 左侧**月历**：每天以纵向堆叠的小横条表示考试，按时长定宽、按类型着色，超过 3 场折叠为 `+N`；右侧**时间线**按日期分组展示卡片 |
-| 搜索与筛选 | 搜索课程名或考试类型；筛选面板分三组：**学期**（硬性分类）、**考试类型**（开卷/闭卷/汇报）、**完成状态**（未完成/已完成），可与搜索叠加；已生效条件以标签显示，可逐个移除或一键重置 |
+| 搜索与筛选 | 搜索课程名、考试类型、地点或备注（命中处高亮）；按 `/` 聚焦搜索、按 `n` 打开添加弹窗；筛选面板分三组：**学期**（硬性分类）、**考试类型**（开卷/闭卷/汇报）、**完成状态**（未完成/已完成），可与搜索叠加；已生效条件以标签显示，可逐个移除或一键重置 |
 | 统计 | 结果栏显示当前列表的已完成 / 未完成与三种类型数量 |
 | 状态 | 到期自动变为「已完成」并**锁定**，此后不可手动改回；未到期可手动标记；锁定后如改期到未来，会自动恢复为「未完成」以便纠错 |
 | 防错 | 添加/修改时检测**重复**（同课程同时间）与**时间冲突**（区间重叠），弹窗让你选择返回修改或仍然保存 |
 | 提醒 | 页脚「日历与提醒」：开启页面提醒（到点系统通知 + 页内提示，提前 24 小时与 1 小时）；导出 `.ics` 自带两个 `VALARM`；标签页标题显示倒计时 |
 | 数据 | JSON 备份导出/导入（合并或覆盖）；删除后 5 秒内可撤销；打印 / 存为 PDF（黑白高对比版式） |
 | 外观 | 浅色 / 深色 / 跟随系统；响应式，适配 320px 到宽屏 |
-| 安装 | 作为 **PWA** 添加到手机主屏幕，独立窗口打开；Service Worker 缓存应用外壳，断网也能打开（`file://` 双击使用不受影响，也不会加载该能力） |
+| 安装 | 作为 **PWA** 添加到手机主屏幕，独立窗口打开；Service Worker 缓存应用外壳，断网也能打开（`file://` 双击使用不受影响，也不会加载该能力）。**升级**：已安装的 PWA 在刷新或回到页面时会发现新版本，弹出「发现新版本，刷新后生效」点击刷新即可；数据保存在本机浏览器，不随升级丢失 |
 
 ### 截图
 
@@ -79,7 +79,7 @@ npx serve .
 
 > 旧版本（`final-exam-schedule-v1`）的数据会在首次打开时自动迁移，只保留你自己添加的考试。
 
-**什么时候会联网？** 只有**首次点击「从图片识别」**时，浏览器会从 jsDelivr 下载 Tesseract.js 引擎与简体中文模型（约 5.6 MB，版本锁定 `5.1.1`，详见 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)）。图片只在本地 canvas 上处理，不会离开你的电脑。除此之外，页面不发任何请求（没有统计、没有字体、没有 CDN 脚本）。
+**什么时候会联网？** 只有**首次点击「从图片识别」**时，浏览器会从 jsDelivr 下载 Tesseract.js 引擎与简体中文模型（约 5.6 MB，版本锁定 `7.0.0`，详见 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)）。图片只在本地 canvas 上处理，不会离开你的电脑。除此之外，页面不发任何请求（没有统计、没有字体、没有 CDN 脚本）。
 
 **数据会丢吗？** 清除浏览器站点数据、换设备、重装系统都会让 `localStorage` 清空。请用「数据与工具 → 备份与恢复 → 导出备份」定期备份（`Exam-Schedule-备份-YYYY-MM-DD.json`）。
 
@@ -173,8 +173,8 @@ npm run release       # 生成 release/ 下的单文件、zip 与 SHA256SUMS.txt
 
 | 产物 | 说明 |
 | --- | --- |
-| `release/exam-schedule-v1.2.0.html` | 与 `index.html` 相同的单文件，可直接下载使用 |
-| `release/exam-schedule-v1.2.0.zip` | 单文件 + manifest / sw.js / 图标 + README / LICENSE / CHANGELOG / 第三方声明 / 架构文档 |
+| `release/exam-schedule-v1.3.0.html` | 与 `index.html` 相同的单文件，可直接下载使用 |
+| `release/exam-schedule-v1.3.0.zip` | 单文件 + manifest / sw.js / 图标 + README / LICENSE / CHANGELOG / 第三方声明 / 架构文档 |
 | `release/SHA256SUMS.txt` | 上述两个文件的 SHA-256，可 `sha256sum -c SHA256SUMS.txt` 校验 |
 
 - 发布脚本会先校验 `index.html` 的 SPDX 头、`APP_VERSION` 与 `CHANGELOG.md` 版本一致，不一致直接失败；
@@ -213,7 +213,7 @@ What it does:
 - **Own the data**: everything lives in `localStorage`; JSON backup export/import (merge or overwrite), 5-second undo on delete, and a clean print / PDF layout.
 - **Adapt** to light, dark or system appearance and to screens from 320 px to desktop.
 
-The only network request in the whole app is the first OCR run, which fetches Tesseract.js 5.1.1 and the Simplified Chinese model from jsDelivr (pinned versions, see `THIRD-PARTY-NOTICES.md`). No telemetry, no remote fonts, no third-party scripts otherwise.
+The only network request in the whole app is the first OCR run, which fetches Tesseract.js 7.0.0 and the Simplified Chinese model from jsDelivr (pinned versions, see `THIRD-PARTY-NOTICES.md`). No telemetry, no remote fonts, no third-party scripts otherwise.
 
 Testing: 18 browser suites driven over the Chrome DevTools Protocol (400+ assertions) plus a zero-dependency static lint (`npm run lint`, `npm test`). Requires Node.js ≥ 22 and a Chromium-based browser; `tests/harness.mjs` launches a headless browser for you.
 

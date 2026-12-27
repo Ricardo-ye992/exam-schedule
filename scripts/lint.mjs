@@ -63,6 +63,14 @@ const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
 const ver = html.match(/const APP_VERSION = '([^']+)'/);
 if (!ver) fail('APP_VERSION constant not found');
 else if (ver[1] !== pkg.version) fail(`APP_VERSION (${ver[1]}) != package.json version (${pkg.version})`);
+
+// sw.js carries BUILD_VERSION inside its own bytes (it also names the cache). A release must
+// bump it, otherwise an installed PWA never sees a new worker and stays on the old build.
+const swText = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+const swVer = swText.match(/const BUILD_VERSION = '([^']+)'/);
+if (!swVer) fail('sw.js has no BUILD_VERSION constant');
+else if (swVer[1] !== pkg.version) fail(`sw.js BUILD_VERSION (${swVer[1]}) != package.json version (${pkg.version})`);
+if (/register\('sw\.js\?v=/.test(html)) fail('index.html must not register sw.js with a ?v= query (pins update checks to the old URL)');
 const chg = fs.existsSync(path.join(ROOT, 'CHANGELOG.md')) ? fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8') : '';
 if (chg && !chg.includes('## [' + pkg.version + ']')) fail(`CHANGELOG.md has no section for ${pkg.version}`);
 if (!fs.existsSync(path.join(ROOT, 'LICENSE'))) fail('LICENSE missing');

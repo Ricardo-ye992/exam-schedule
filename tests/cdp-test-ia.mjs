@@ -1,5 +1,6 @@
 // Focused suite for the information-architecture pass:
-//  1) page-head holds 批量导入 next to the title (no longer a footer card)
+//  1) 批量导入 lives inside the 添加考试 sheet as a second entry row next to 从图片识别 (v1.3.0 U1);
+//     the page head carries no bulk button any more and the edit sheet hides the bulk row
 //  2) the footer is ONE 数据与工具 panel grouped by task: 备份与恢复 / 日历与提醒 / 打印清单
 //  3) summary count + chips + stats share one results bar (no separate stats strip)
 //  4) all original capabilities behave the same through the moved entries
@@ -69,7 +70,10 @@ let ia = await ev(`(() => {
       ids: [...g.querySelectorAll('button')].map(b => b.id)
     })),
     groupCount: groups.length,
-    bulkInHead: !!bulkBtn && bulkBtn.closest('.page-head') !== null && bulkBtn.closest('.tools-panel') === null,
+    bulkInAddSheet: !!bulkBtn && bulkBtn.closest('#examDialog') !== null,
+    bulkInHead: !!document.querySelector('.page-head #openBulkBtn, .page-head-action'),
+    bulkRow: !!document.querySelector('#bulkImportRow'),
+    bulkRowHiddenInList: bulkBtn ? !bulkBtn.closest('dialog') : false,
     headHasH1: !!head.querySelector('h1.page-title'),
     h1: document.querySelector('.page-title').textContent,
     footerNick: !!document.querySelector('.backup-card, .backup-title, .backup-desc, .backup-actions')
@@ -85,8 +89,9 @@ check('Panel groups actions by task: 备份与恢复 / 日历与提醒 / 打印�
   JSON.stringify(ia.groups[1].ids) === JSON.stringify(['exportCalendarBtn', 'remindToggle']) &&
   JSON.stringify(ia.groups[2].ids) === JSON.stringify(['printBtn']),
   JSON.stringify(ia.groups));
-check('批量导入 now sits in the page head beside the title (not in the footer)',
-  ia.bulkInHead && ia.headHasH1 && ia.h1 === '我的考试安排', JSON.stringify({ inHead: ia.bulkInHead, h1: ia.h1 }));
+check('批量导入 moved into the 添加考试 sheet entry card; the page head has no bulk button any more',
+  ia.bulkInAddSheet && ia.bulkRow && !ia.bulkInHead && ia.headHasH1 && ia.h1 === '我的考试安排',
+  JSON.stringify({ inAddSheet: ia.bulkInAddSheet, row: ia.bulkRow, inHead: ia.bulkInHead, h1: ia.h1 }));
 
 // each group explains itself once via a short note
 let notes = await ev(`[...document.querySelectorAll('.tools-group')].map(g => ({ title: g.querySelector('.tools-group-title').textContent, note: (g.querySelector('.tools-note') || {}).textContent || '', buttons: g.querySelectorAll('button').length }))`);
@@ -128,18 +133,41 @@ check('Empty result hides stats inside the bar and keeps the count + chip visibl
 await ev(`document.querySelector('#searchClear').click()`);
 await wait(180);
 
-// ---------- 2. Moved 批量导入 entry still drives the same dialog ----------
-await ev(`document.querySelector('#openBulkBtn').click()`);
+// ---------- 2. 批量导入 inside the add sheet drives the same bulk dialog ----------
+// The two entry rows sit side by side at the top of the add sheet; the edit sheet hides the bulk row.
+let entry = await ev(`(() => {
+  const addRows = [...document.querySelectorAll('#ocrImport .ocr-import-head')];
+  return addRows.map(r => ({ row: r.id || 'ocr', hidden: r.hidden, buttons: [...r.querySelectorAll('button')].map(b => b.id) }));
+})()`);
+check('Add sheet entry card holds two rows: 从图片识别 then 批量导入',
+  entry.length === 2 && entry[0].row === 'ocr' && entry[0].buttons.join() === 'ocrTrigger' &&
+  entry[1].row === 'bulkImportRow' && entry[1].buttons.join() === 'openBulkBtn' && !entry[1].hidden,
+  JSON.stringify(entry));
+await ev(`document.querySelector('.exam-card[data-id="x1"] .edit-btn').click()`);
+await wait(320);
+let editRow = await ev(`({ open: document.querySelector('#examDialog').open, rowHidden: document.querySelector('#bulkImportRow').hidden, ocrVisible: !!document.querySelector('#ocrTrigger').offsetParent })`);
+check('Edit sheet hides the 批量导入 row but keeps 从图片识别',
+  editRow.open && editRow.rowHidden && editRow.ocrVisible, JSON.stringify(editRow));
+await ev(`document.querySelector('#cancelAddBtn').click()`);
+await wait(200);
+
+await ev(`document.querySelector('#openAddBtn').click()`);
 await wait(300);
+const addOpen = await ev(`({ addOpen: document.querySelector('#examDialog').open, bulkRowHidden: document.querySelector('#bulkImportRow').hidden })`);
+await ev(`document.querySelector('#openBulkBtn').click()`);
+await wait(320);
 let bulk = await ev(`({
   open: document.querySelector('#bulkDialog').open,
+  addStillOpen: document.querySelector('#examDialog').open,
+  discardOpen: document.querySelector('#discardDialog').open,
   title: document.querySelector('#bulkTitle').textContent,
   textVisible: !document.querySelector('#bulkText').hidden,
   fileVisible: !document.querySelector('#bulkFileRow').hidden,
   focused: document.activeElement?.id
 })`);
-check('页头批量导入 opens the same bulk dialog (paste + file modes, focus on textarea)',
-  bulk.open && bulk.title === '批量导入' && bulk.textVisible && bulk.fileVisible && bulk.focused === 'bulkText', JSON.stringify(bulk));
+check('批量导入 inside the add sheet closes the add sheet and opens the bulk dialog (paste + file modes, focus on textarea)',
+  addOpen.addOpen && !addOpen.bulkRowHidden && bulk.open && !bulk.addStillOpen && !bulk.discardOpen &&
+  bulk.title === '批量导入' && bulk.textVisible && bulk.fileVisible && bulk.focused === 'bulkText', JSON.stringify(bulk));
 await ev(`document.querySelector('#cancelBulkBtn').click()`);
 await wait(200);
 
@@ -195,11 +223,11 @@ check('打印 / 存为 PDF in the panel still invokes printing', pr.printed === 
 // ---------- 5. Print media hides the moved head action and the panel ----------
 await send('Emulation.setEmulatedMedia', { media: 'print' });
 await wait(560);
-let pm = await ev(`({ headAction: getComputedStyle(document.querySelector('.page-head-action')).display, footer: getComputedStyle(document.querySelector('.page-footer')).display, results: getComputedStyle(document.querySelector('.results-bar')).display, title: getComputedStyle(document.querySelector('.page-title')).display })`);
+let pm = await ev(`({ headAction: !!document.querySelector('.page-head-action, .page-head #openBulkBtn'), footer: getComputedStyle(document.querySelector('.page-footer')).display, results: getComputedStyle(document.querySelector('.results-bar')).display, title: getComputedStyle(document.querySelector('.page-title')).display })`);
 await send('Emulation.setEmulatedMedia', { media: '' });
 await wait(200);
-check('Printing hides the head 批量导入 button, tools panel and results bar but keeps the title',
-  pm.headAction === 'none' && pm.footer === 'none' && pm.results === 'none' && pm.title !== 'none', JSON.stringify(pm));
+check('Printing hides the tools panel and results bar but keeps the title; the head carries no bulk button',
+  !pm.headAction && pm.footer === 'none' && pm.results === 'none' && pm.title !== 'none', JSON.stringify(pm));
 
 // ---------- 6. Responsive: head button wraps, groups stack, no overflow ----------
 const widths = [320, 390, 480, 520, 640, 699, 700, 899, 900, 980, 1024, 1280, 1440];
@@ -209,30 +237,29 @@ for (const w of widths) {
   await wait(200);
   const o = await ev(`(() => {
     const head = document.querySelector('.page-head');
-    const btn = document.querySelector('#openBulkBtn');
     const h1 = document.querySelector('.page-title');
+    const headBulk = document.querySelector('.page-head #openBulkBtn, .page-head-action');
     const groups = [...document.querySelectorAll('.tools-group')];
     const tops = groups.map(g => Math.round(g.getBoundingClientRect().top));
     const cols = new Set(tops).size;
     const panel = document.querySelector('.tools-panel').getBoundingClientRect();
-    const btnR = btn.getBoundingClientRect();
     const inPanel = [...groups].every(g => { const r = g.getBoundingClientRect(); return r.right <= panel.right + 1 && r.left >= panel.left - 1; });
     const btnsIn = groups.every(g => [...g.querySelectorAll('button')].every(b => { const r = b.getBoundingClientRect(); const gr = g.getBoundingClientRect(); return r.right <= gr.right + 1 && r.left >= gr.left - 1; }));
     const over = [...document.querySelectorAll('.tools-panel *')].filter(el => { const r = el.getBoundingClientRect(); const p = panel; return r.width > 0 && (r.right > p.right + 1 || r.left < p.left - 1); }).length;
+    const h1R = h1.getBoundingClientRect();
     return {
       overflow: document.documentElement.scrollWidth - innerWidth,
-      btnW: Math.round(btnR.width), btnH: Math.round(btnR.height),
-      btnInside: btnR.right <= innerWidth + 1 && btnR.left >= -1,
-      headWrapped: Math.round(btnR.top) >= Math.round(h1.getBoundingClientRect().bottom) - 2,
+      headBulk: !!headBulk,
+      h1Visible: Math.round(h1R.width) > 0 && Math.round(h1R.height) > 0 && h1R.right <= innerWidth + 1,
       cols, inPanel, btnsIn, over
     };
   })()`);
   const expectCols = w >= 900 ? 1 : 3; // 3 groups in one row on wide, stacked on narrow
-  const ok = o.overflow <= 0 && o.btnW >= 44 && o.btnH >= 44 && o.btnInside && o.inPanel && o.btnsIn && o.over === 0 && o.cols === expectCols;
+  const ok = o.overflow <= 0 && !o.headBulk && o.h1Visible && o.inPanel && o.btnsIn && o.over === 0 && o.cols === expectCols;
   if (!ok) layoutIssues.push([w, { ...o, expectCols }]);
   if (w === 1440 || w === 900 || w === 390) console.log('  width ' + w + ': ' + JSON.stringify(o));
 }
-check('320–1440px: head button stays visible, panel groups sit 3-in-a-row from 900px and stack below, nothing overflows',
+check('320–1440px: title fits without a head button, panel groups sit 3-in-a-row from 900px and stack below, nothing overflows',
   layoutIssues.length === 0, JSON.stringify(layoutIssues));
 
 // ---------- 7. Dark theme + screenshots ----------
