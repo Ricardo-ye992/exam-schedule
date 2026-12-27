@@ -2351,6 +2351,36 @@ dialog::backdrop {
   </div>
 </dialog>
 
+<!-- Overwrite confirmation (second step after 覆盖当前数据) -->
+<dialog class="confirm-dialog" id="overwriteDialog" aria-labelledby="overwriteTitle" aria-describedby="overwriteDesc">
+  <div class="confirm-card">
+    <div class="confirm-icon confirm-icon--warning" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
+    </div>
+    <h2 class="confirm-title" id="overwriteTitle">覆盖当前时间表？</h2>
+    <p class="confirm-desc" id="overwriteDesc"></p>
+    <div class="confirm-actions">
+      <button class="btn btn--tinted" type="button" id="cancelOverwriteBtn">取消</button>
+      <button class="btn btn--danger" type="button" id="confirmOverwriteBtn">覆盖导入</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Discard unsaved exam form changes -->
+<dialog class="confirm-dialog" id="discardDialog" aria-labelledby="discardTitle" aria-describedby="discardDesc">
+  <div class="confirm-card">
+    <div class="confirm-icon confirm-icon--warning" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
+    </div>
+    <h2 class="confirm-title" id="discardTitle">放弃未保存的修改？</h2>
+    <p class="confirm-desc" id="discardDesc"></p>
+    <div class="confirm-actions">
+      <button class="btn btn--tinted" type="button" id="cancelDiscardBtn">继续编辑</button>
+      <button class="btn btn--danger" type="button" id="confirmDiscardBtn">放弃修改</button>
+    </div>
+  </div>
+</dialog>
+
 <!-- Bulk import dialog -->
 <dialog class="sheet-dialog" id="bulkDialog" aria-labelledby="bulkTitle">
   <div class="sheet">
@@ -2383,7 +2413,7 @@ dialog::backdrop {
   'use strict';
 
   /* ---------------- Constants & initial exam data ---------------- */
-  const APP_VERSION = '1.1.0';
+  const APP_VERSION = '1.2.0';
   const STORAGE_KEY = 'final-exam-schedule-v2';
   const LEGACY_STORAGE_KEY = 'final-exam-schedule-v1';
   const LEGACY_SEED_IDS = ['seed-math', 'seed-english', 'seed-ds', 'seed-linear', 'seed-marx', 'seed-se'];
@@ -3398,6 +3428,7 @@ dialog::backdrop {
     formType = '闭卷';
     setSegmentedValue(formTypeEl, '闭卷');
     setDialogCopy(ADD_COPY);
+    captureFormBaseline();
     showExamDialog();
   }
 
@@ -3419,18 +3450,94 @@ dialog::backdrop {
     setSegmentedValue(formTypeEl, exam.type);
     syncDateDisplay();
     setDialogCopy(EDIT_COPY);
+    captureFormBaseline();
     showExamDialog();
   }
 
-  function closeAddDialog() {
-    if (examDialog.open) examDialog.close();
+  // Unsaved-changes guard: cancel / backdrop click / Esc only close the sheet at once when nothing
+  // was typed since it opened; otherwise a small confirm dialog asks before throwing the draft away.
+  let formBaseline = '';
+  let discardReturnFocus = null;
+  function formDraftSnapshot() {
+    return JSON.stringify({
+      course: courseInput.value,
+      date: dateInput.value,
+      start: startInput.value,
+      end: endInput.value,
+      location: locationInput.value,
+      type: formType,
+      term: termInput.value,
+      notes: notesInput.value
+    });
+  }
+  function captureFormBaseline() { formBaseline = formDraftSnapshot(); }
+  function isExamFormDirty() { return examDialog.open && formDraftSnapshot() !== formBaseline; }
+
+  const discardDialog = $('#discardDialog');
+  const discardDesc = $('#discardDesc');
+  const cancelDiscardBtn = $('#cancelDiscardBtn');
+  const confirmDiscardBtn = $('#confirmDiscardBtn');
+
+  function openDiscardConfirm() {
+    if (discardDialog.open || !examDialog.open) return;
+    discardDesc.textContent = editingId !== null
+      ? '这次修改还没有保存，关闭后改动会丢失。'
+      : '填写的内容还没有添加，关闭后这些内容会丢失。';
+    discardDialog.showModal();
+    syncModalClass();
+    cancelDiscardBtn.focus();
   }
 
+  function closeAddDialog(force) {
+    if (!examDialog.open) return;
+    if (!force && isExamFormDirty()) {
+      discardReturnFocus = document.activeElement;
+      openDiscardConfirm();
+      return;
+    }
+    examDialog.close();
+  }
+
+  cancelDiscardBtn.addEventListener('click', function () { if (discardDialog.open) discardDialog.close(); });
+  discardDialog.addEventListener('click', function (event) {
+    if (event.target === discardDialog) discardDialog.close();
+  });
+  discardDialog.addEventListener('close', function () {
+    syncModalClass();
+    if (discardReturnFocus && examDialog.open && typeof discardReturnFocus.focus === 'function') {
+      try { discardReturnFocus.focus(); } catch (err) { /* element no longer in the tree */ }
+    }
+    discardReturnFocus = null;
+  });
+  confirmDiscardBtn.addEventListener('click', function () {
+    discardReturnFocus = null;
+    if (discardDialog.open) discardDialog.close();
+    if (examDialog.open) examDialog.close();
+  });
+
   openAddBtn.addEventListener('click', openAddDialog);
-  cancelAddBtn.addEventListener('click', closeAddDialog);
+  cancelAddBtn.addEventListener('click', function () { closeAddDialog(); });
 
   examDialog.addEventListener('click', function (event) {
     if (event.target === examDialog) closeAddDialog();
+  });
+  // Esc with a draft: intercept the keydown in the capture phase. Chromium ships the native
+  // 'cancel' event as non-cancelable in some builds (headless included), so preventDefault()
+  // there does not stop the dialog from closing; keydown prevention does on every browser.
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape' || !examDialog.open || discardDialog.open) return;
+    if (!isExamFormDirty()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    discardReturnFocus = document.activeElement;
+    window.setTimeout(openDiscardConfirm, 0);
+  }, true);
+  // Fallback for environments that deliver a cancelable 'cancel' without a keydown.
+  examDialog.addEventListener('cancel', function (event) {
+    if (!isExamFormDirty()) return;
+    event.preventDefault();
+    if (discardReturnFocus === null) discardReturnFocus = document.activeElement;
+    window.setTimeout(openDiscardConfirm, 0);
   });
 
   examForm.addEventListener('input', function (event) {
@@ -4035,7 +4142,7 @@ dialog::backdrop {
   function commitExam(fields, isEdit, targetId) {
     let exam = isEdit ? state.exams.find(function (e) { return e.id === targetId; }) : null;
     if (isEdit && !exam) {
-      closeAddDialog();
+      closeAddDialog(true);
       return;
     }
     let reactivated = false;
@@ -4066,7 +4173,7 @@ dialog::backdrop {
     const targetCourse = exam.course;
     const targetDate = parseLocal(exam.datetime);
 
-    closeAddDialog();
+    closeAddDialog(true);
 
     // Show the whole sorted timetable again so the exam is never hidden by a filter.
     clearFilterState();
@@ -4106,7 +4213,7 @@ dialog::backdrop {
     const isEdit = editingId !== null;
     const existing = isEdit ? state.exams.find(function (e) { return e.id === editingId; }) : null;
     if (isEdit && !existing) {
-      closeAddDialog();
+      closeAddDialog(true);
       return;
     }
     // Only check the schedule when it is new or changed; editing other fields keeps the accepted slot.
@@ -4347,8 +4454,31 @@ dialog::backdrop {
       }
     });
   });
+  // Overwrite replaces the whole timetable, so it asks once more before doing it.
+  const overwriteDialog = $('#overwriteDialog');
+  const overwriteDesc = $('#overwriteDesc');
+  const cancelOverwriteBtn = $('#cancelOverwriteBtn');
+  const confirmOverwriteBtn = $('#confirmOverwriteBtn');
   mergeBackupBtn.addEventListener('click', function () { applyImport('merge'); });
-  overwriteBackupBtn.addEventListener('click', function () { applyImport('overwrite'); });
+  overwriteBackupBtn.addEventListener('click', function () {
+    if (!pendingImport) return;
+    overwriteDesc.textContent = '当前时间表有 ' + state.exams.length + ' 场考试，将被备份中的 ' +
+      pendingImport.exams.length + ' 场完全替换，此操作不能撤销。';
+    overwriteDialog.showModal();
+    syncModalClass();
+    cancelOverwriteBtn.focus();
+  });
+  cancelOverwriteBtn.addEventListener('click', function () {
+    if (overwriteDialog.open) overwriteDialog.close();
+  });
+  overwriteDialog.addEventListener('click', function (event) {
+    if (event.target === overwriteDialog) overwriteDialog.close();
+  });
+  confirmOverwriteBtn.addEventListener('click', function () {
+    if (overwriteDialog.open) overwriteDialog.close();
+    applyImport('overwrite');
+  });
+  overwriteDialog.addEventListener('close', function () { syncModalClass(); });
   cancelBackupBtn.addEventListener('click', function () { if (backupDialog.open) backupDialog.close(); });
   backupDialog.addEventListener('click', function (event) {
     if (event.target === backupDialog) backupDialog.close();
@@ -4745,7 +4875,7 @@ dialog::backdrop {
     const wasOcr = bulkState.mode === 'ocr';
     const dupCount = bulkState.duplicates;
     if (bulkDialog.open) bulkDialog.close();
-    if (wasOcr) { resetOcrUi(); closeAddDialog(); }
+    if (wasOcr) { resetOcrUi(); closeAddDialog(true); }
     resetFiltersForReveal();
     renderAll();
     showToast('已批量导入 ' + chosen.length + ' 场考试' + (dupCount ? '，跳过 ' + dupCount + ' 场重复' : ''));

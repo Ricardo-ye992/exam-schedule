@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHarness, makeReloadSafeEv, testDateKey } from './harness.mjs';
+import { createHarness, testDateKey } from './harness.mjs';
+import { connect, CLOCK_SHIM_SOURCE, FROZEN_NOW } from './cdp-client.mjs';
 const harness = createHarness();
 await harness.ensureBrowser();
 const OUT = harness.outDir();
@@ -12,37 +13,7 @@ const REMIND_KEY = 'final-exam-schedule-remind';
 const REMINDED_KEY = 'final-exam-schedule-reminded';
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
-const list = await (await fetch(harness.endpoint() + '/json/list')).json();
-const page = list.find(t => t.type === 'page');
-const ws = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
-
-let seq = 0;
-const pending = new Map();
-const errors = [];
-ws.onmessage = (event) => {
-  const msg = JSON.parse(event.data);
-  if (msg.id) {
-    const p = pending.get(msg.id);
-    if (!p) return;
-    pending.delete(msg.id);
-    if (msg.error) p.reject(new Error(msg.error.message)); else p.resolve(msg.result);
-    return;
-  }
-  if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
-  if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') errors.push(msg.params.entry.text);
-  if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') errors.push(msg.params.args.map(a => a.value ?? a.description).join(' '));
-};
-function send(method, params = {}) {
-  const id = ++seq;
-  return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); ws.send(JSON.stringify({ id, method, params })); });
-}
-async function rawEv(expression) {
-  const res = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-  if (res.exceptionDetails) throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
-  return res.result.value;
-}
-const ev = makeReloadSafeEv(rawEv);
+const { send, ev, errors, close } = await connect(harness);
 async function setViewport(width, height, mobile = false) {
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
   await wait(180);
@@ -61,7 +32,7 @@ const initScript = `(function () {
   var RealDate = Date;
   /* Frozen base instant (2026-12-26 10:00) + offset set by __setOffsetMs, so the
      suite means the same thing whatever the wall clock says. */
-  var fixed = new RealDate(2026, 11, 26, 10, 0, 0).getTime();
+  var fixed = new RealDate(${FROZEN_NOW.y}, ${FROZEN_NOW.mo}, ${FROZEN_NOW.d}, ${FROZEN_NOW.h}, ${FROZEN_NOW.mi}, 0).getTime();
   var offset = 0;
   window.__setOffsetMs = function (ms) { offset = ms; };
   function FakeDate() {
@@ -106,7 +77,7 @@ async function reloadWithFixture(fixture) {
   await wait(750);
 }
 // Must match the frozen base inside initScript (2026-12-26 10:00 local), not the wall clock.
-const FIXED_NOW = new Date(2026, 11, 26, 10, 0, 0).getTime();
+const FIXED_NOW = new Date(FROZEN_NOW.y, FROZEN_NOW.mo, FROZEN_NOW.d, FROZEN_NOW.h, FROZEN_NOW.mi, 0).getTime();
 function offsetTo(targetDate) {
   return Math.round(targetDate.getTime() - FIXED_NOW);
 }
@@ -381,5 +352,5 @@ check('No console / runtime errors', errors.length === 0, JSON.stringify(errors)
 const failed = results.filter(x => !x.pass);
 console.log(`\nSUMMARY: ${results.length - failed.length}/${results.length} passed`);
 if (failed.length) failed.forEach(x => console.log('FAILED -> ' + x.name + ' :: ' + x.detail));
-ws.close();
+close();
 process.exit(failed.length ? 1 : 0);

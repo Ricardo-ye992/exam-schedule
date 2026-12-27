@@ -91,6 +91,8 @@ on every `persistExams()`, on a timer, on `visibilitychange`, and at init.
 | `#backupDialog` | import JSON: merge / overwrite | `parseBackupText()` → `applyImport(mode)` |
 | `#bulkDialog` | bulk import + OCR queue | `openBulkDialog('paste' \| 'ocr')`; paste text, file pick or OCR results |
 | `#conflictDialog` | duplicate / overlap warning | 「返回修改」 or 「仍然添加/保存」 |
+| `#discardDialog` | unsaved exam-form draft | opened by 取消 / Esc / backdrop only when the form differs from its baseline; 「继续编辑」 or 「放弃修改」 |
+| `#overwriteDialog` | backup overwrite confirmation | second step after 「覆盖当前数据」: names both counts, 「取消」 or 「覆盖导入」 |
 
 `syncModalClass()` toggles `html.dialog-open` (scroll lock) whenever a `<dialog>` is open or
 the filter panel is open.
@@ -161,8 +163,9 @@ checks. See `CONTRIBUTING.md`.
 Every suite freezes the page clock at **2026-12-26 10:00** (a `Date` shim injected with
 `Page.addScriptToEvaluateOnNewDocument`); Node-side expectations use `TEST_NOW` / `testDateKey()`
 from `tests/harness.mjs` so suites never depend on the wall clock. `tests/cdp-test-v110.mjs`
-covers the 1.1.0 behaviour: relative sample data, storage-failure toast, cross-tab sync, search
-debounce and the OCR SRI/offline-PWA guards.
+covers the 1.1.0 behaviour (relative sample data, storage-failure toast, cross-tab sync, search
+debounce, OCR SRI/offline-PWA guards) and the 1.2.0 draft guards (unsaved cancel/Esc/backdrop,
+overwrite confirmation).
 
 ## Repository layout
 
@@ -174,6 +177,8 @@ debounce and the OCR SRI/offline-PWA guards.
 | `scripts/make-release.mjs` | Writes `release/exam-schedule-v<version>.html`, a reproducible `.zip` (own zip writer + `node:zlib`) and `SHA256SUMS.txt`; refuses to run when `APP_VERSION`, `package.json` and `CHANGELOG.md` disagree |
 | `scripts/gen-ocr-fixtures.mjs` | Draws the four OCR fixture images in `tests/fixtures/` with a headless canvas |
 | `tests/harness.mjs` | Resolves paths, seeds `tests/out`, locates/starts a headless Chromium, exposes the DevTools endpoint; `makeReloadSafeEv(rawEv)` wraps a page evaluator so `location.reload()` waits for the fresh document to finish `init()` instead of sleeping a fixed time |
+| `tests/cdp-client.mjs` | Shared DevTools client: connects to the page target, tracks pending calls, collects `errors`, exposes `send` / `waitEvent` / `ev` and the frozen clock (`CLOCK_SHIM_SOURCE` / `FROZEN_NOW`) |
+| `.editorconfig` | Editor defaults matching `.gitattributes` (LF, 2-space indent, trim trailing whitespace) |
 | `tests/run-all.mjs` | Runs every suite (OCR is opt-in via `--ocr`), aggregates `SUMMARY` lines, exits non-zero on failure |
 | `manifest.webmanifest`, `sw.js`, `docs/icons/` | PWA: installable shell + offline cache. `index.html` injects the manifest link and registers the worker only on http(s); `file://` never touches them |
 | `scripts/gen-pwa-icons.mjs` | Draws the four PWA icons from the same indigo calendar glyph as the favicon |

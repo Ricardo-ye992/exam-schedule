@@ -3,7 +3,8 @@
 //  2) the term field in the add/edit form is two selects (学年 + 秋季/春季) instead of free text
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHarness, makeReloadSafeEv } from './harness.mjs';
+import { createHarness } from './harness.mjs';
+import { connect, CLOCK_SHIM_SOURCE } from './cdp-client.mjs';
 const harness = createHarness();
 await harness.ensureBrowser();
 const OUT = harness.outDir();
@@ -12,37 +13,7 @@ const FILE_URL = harness.url();
 const KEY = 'final-exam-schedule-v2';
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
-const list = await (await fetch(harness.endpoint() + '/json/list')).json();
-const page = list.find(t => t.type === 'page');
-const ws = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
-
-let seq = 0;
-const pending = new Map();
-const errors = [];
-ws.onmessage = (event) => {
-  const msg = JSON.parse(event.data);
-  if (msg.id) {
-    const p = pending.get(msg.id);
-    if (!p) return;
-    pending.delete(msg.id);
-    if (msg.error) p.reject(new Error(msg.error.message)); else p.resolve(msg.result);
-    return;
-  }
-  if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
-  if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') errors.push(msg.params.entry.text);
-  if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') errors.push(msg.params.args.map(a => a.value ?? a.description).join(' '));
-};
-function send(method, params = {}) {
-  const id = ++seq;
-  return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); ws.send(JSON.stringify({ id, method, params })); });
-}
-async function rawEv(expression) {
-  const res = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-  if (res.exceptionDetails) throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
-  return res.result.value;
-}
-const ev = makeReloadSafeEv(rawEv);
+const { send, ev, errors, close } = await connect(harness);
 async function setViewport(width, height, mobile = false) {
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
   await wait(240);
@@ -103,23 +74,7 @@ const BASE = [
 ];
 
 await send('Page.enable');
-await send('Page.addScriptToEvaluateOnNewDocument', { source: `(function () {
-  /* Freeze "now" for the whole suite. Every date in the fixtures is written relative to
-     this instant, so the suite behaves the same in 2026 and in 2030. */
-  var fixed = new Date(2026, 11, 26, 10, 0, 0).getTime();
-  var RealDate = Date;
-  var offset = 0;
-  window.__setOffsetMs = function (ms) { offset = ms; };
-  function FakeDate() {
-    if (arguments.length === 0) return new RealDate(fixed + offset);
-    return new (Function.prototype.bind.apply(RealDate, [null].concat(Array.prototype.slice.call(arguments))))();
-  }
-  FakeDate.prototype = RealDate.prototype;
-  FakeDate.now = function () { return fixed + offset; };
-  FakeDate.parse = RealDate.parse;
-  FakeDate.UTC = RealDate.UTC;
-  window.Date = FakeDate;
-})();` });
+await send('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK_SHIM_SOURCE });
 await send('Runtime.enable');
 await send('Log.enable');
 await setViewport(1280, 900, false);
@@ -312,5 +267,5 @@ check('No console / runtime errors', errors.length === 0, JSON.stringify(errors)
 const failed = results.filter(x => !x.pass);
 console.log(`\nSUMMARY: ${results.length - failed.length}/${results.length} passed`);
 if (failed.length) failed.forEach(f => console.log('FAILED -> ' + f.name + ' :: ' + f.detail));
-ws.close();
+close();
 process.exit(failed.length ? 1 : 0);

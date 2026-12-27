@@ -4,9 +4,12 @@
 // 3) a storage event from another tab refreshes this tab instead of being overwritten later
 // 4) search input is debounced and still lands on the right result
 // 5) OCR engine script is pinned with Subresource Integrity and a timeout
+// 6) the exam form guards unsaved drafts (cancel / Esc / backdrop) with a confirmation
+// 7) 覆盖当前数据 asks a second time before replacing the timetable
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHarness, makeReloadSafeEv } from './harness.mjs';
+import { createHarness } from './harness.mjs';
+import { connect, CLOCK_SHIM_SOURCE } from './cdp-client.mjs';
 const harness = createHarness();
 await harness.ensureBrowser();
 const OUT = harness.outDir();
@@ -15,50 +18,7 @@ const FILE_URL = harness.url();
 const KEY = 'final-exam-schedule-v2';
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
-const list = await (await fetch(harness.endpoint() + '/json/list')).json();
-const page = list.find(t => t.type === 'page');
-const ws = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
-
-let seq = 0;
-const pending = new Map();
-const errors = [];
-ws.onmessage = (event) => {
-  const msg = JSON.parse(event.data);
-  if (msg.id) {
-    const p = pending.get(msg.id);
-    if (!p) return;
-    pending.delete(msg.id);
-    if (msg.error) p.reject(new Error(msg.error.message)); else p.resolve(msg.result);
-    return;
-  }
-  if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
-  if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') errors.push(msg.params.entry.text);
-  if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') errors.push(msg.params.args.map(a => a.value ?? a.description).join(' '));
-};
-function send(method, params = {}) {
-  const id = ++seq;
-  return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); ws.send(JSON.stringify({ id, method, params })); });
-}
-async function rawEv(expression) {
-  const res = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-  if (res.exceptionDetails) throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
-  return res.result.value;
-}
-await send('Page.addScriptToEvaluateOnNewDocument', { source: `(function () {
-  var fixed = new Date(2026, 11, 26, 10, 0, 0).getTime();
-  var RealDate = Date;
-  function FakeDate() {
-    if (arguments.length === 0) return new RealDate(fixed);
-    return new (Function.prototype.bind.apply(RealDate, [null].concat(Array.prototype.slice.call(arguments))))();
-  }
-  FakeDate.prototype = RealDate.prototype;
-  FakeDate.now = function () { return fixed; };
-  FakeDate.parse = RealDate.parse;
-  FakeDate.UTC = RealDate.UTC;
-  window.Date = FakeDate;
-})();` });
-const ev = makeReloadSafeEv(rawEv);
+const { send, ev, errors, close } = await connect(harness);
 async function setViewport(width, height, mobile = false) {
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
   await wait(240);
@@ -74,6 +34,7 @@ function check(name, cond, detail = '') {
 }
 
 await send('Page.enable');
+await send('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK_SHIM_SOURCE });
 await send('Runtime.enable');
 await send('Log.enable');
 await setViewport(1440, 1000, false);
@@ -153,7 +114,93 @@ check('Debounced search filters to the matching course after the delay',
 await ev(`document.querySelector('#searchClear').click()`);
 await wait(160);
 
-// ---------- 5. OCR script carries SRI + manifest/SW are not requested on file:// ----------
+// ---------- 5. Unsaved exam form asks before discarding ----------
+await ev(`document.querySelector('#openAddBtn').click()`);
+await wait(260);
+await ev(`document.querySelector('#cancelAddBtn').click()`);
+await wait(200);
+let d = await ev(`({ discard: document.querySelector('#discardDialog').open, exam: document.querySelector('#examDialog').open })`);
+check('Closing an untouched form needs no confirmation', !d.discard && !d.exam, JSON.stringify(d));
+
+await ev(`document.querySelector('#openAddBtn').click()`);
+await wait(260);
+await ev(`document.querySelector('#courseInput').value = '草稿课程'; document.querySelector('#courseInput').dispatchEvent(new Event('input', { bubbles: true }));`);
+await ev(`document.querySelector('#cancelAddBtn').click()`);
+await wait(200);
+d = await ev(`({ discard: document.querySelector('#discardDialog').open, exam: document.querySelector('#examDialog').open, desc: document.querySelector('#discardDesc').textContent })`);
+check('Cancel with a typed draft opens the discard confirmation and keeps the sheet open',
+  d.discard && d.exam && d.desc.includes('还没有添加') && d.desc.includes('会丢失'), JSON.stringify(d));
+await ev(`document.querySelector('#cancelDiscardBtn').click()`);
+await wait(180);
+d = await ev(`({ discard: document.querySelector('#discardDialog').open, exam: document.querySelector('#examDialog').open, course: document.querySelector('#courseInput').value })`);
+check('继续编辑 returns to the draft with the typed value intact',
+  !d.discard && d.exam && d.course === '草稿课程', JSON.stringify(d));
+await ev(`document.querySelector('#cancelAddBtn').click()`);
+await wait(160);
+await ev(`document.querySelector('#confirmDiscardBtn').click()`);
+await wait(220);
+d = await ev(`({ discard: document.querySelector('#discardDialog').open, exam: document.querySelector('#examDialog').open, cls: document.documentElement.classList.contains('dialog-open'), cards: document.querySelectorAll('.exam-card').length })`);
+check('放弃修改 closes both dialogs and leaves the timetable unchanged',
+  !d.discard && !d.exam && !d.cls && d.cards === 3, JSON.stringify(d));
+
+// Esc on a dirty sheet routes through the confirmation instead of silently closing
+await ev(`document.querySelector('#openAddBtn').click()`);
+await wait(240);
+await ev(`document.querySelector('#courseInput').value = '键盘草稿'; document.querySelector('#courseInput').dispatchEvent(new Event('input', { bubbles: true }));`);
+await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+await wait(260);
+d = await ev(`({ discard: document.querySelector('#discardDialog').open, exam: document.querySelector('#examDialog').open })`);
+check('Esc on a dirty sheet asks first instead of discarding', d.discard && d.exam, JSON.stringify(d));
+await ev(`document.querySelector('#confirmDiscardBtn').click()`);
+await wait(220);
+
+// Backdrop click on a dirty sheet is guarded too
+await ev(`document.querySelector('#openAddBtn').click()`);
+await wait(240);
+await ev(`document.querySelector('#notesInput').value = '备注草稿'; document.querySelector('#notesInput').dispatchEvent(new Event('input', { bubbles: true }));`);
+await ev(`document.querySelector('#examDialog').dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
+await wait(220);
+d = await ev(`({ discard: document.querySelector('#discardDialog').open, exam: document.querySelector('#examDialog').open })`);
+check('Backdrop click on a dirty sheet asks first', d.discard && d.exam, JSON.stringify(d));
+await ev(`document.querySelector('#confirmDiscardBtn').click()`);
+await wait(220);
+
+// ---------- 6. Overwrite import needs a second confirmation ----------
+async function setFixtureFile(selector, fileName) {
+  const doc = await send('DOM.getDocument', { depth: -1 });
+  const node = await send('DOM.querySelector', { nodeId: doc.root.nodeId, selector });
+  await send('DOM.setFileInputFiles', { nodeId: node.nodeId, files: [path.join(OUT, fileName).replace(/\\/g, '/')] });
+}
+await ev(`document.querySelector('#importBackupBtn').click()`);
+await wait(100);
+await setFixtureFile('#importBackupInput', 'backup-overwrite.json');
+await wait(450);
+s = await ev(`({ open: document.querySelector('#backupDialog').open, desc: document.querySelector('#backupDialogDesc').textContent })`);
+check('Backup import dialog opens for the overwrite fixture', s.open && s.desc.includes('备份文件包含 2 场考试'), JSON.stringify(s));
+await ev(`document.querySelector('#overwriteBackupBtn').click()`);
+await wait(300);
+s = await ev(`({ overwrite: document.querySelector('#overwriteDialog').open, desc: document.querySelector('#overwriteDesc').textContent, backup: document.querySelector('#backupDialog').open, active: document.activeElement && document.activeElement.id })`);
+check('覆盖当前数据 opens a second confirmation that names both counts',
+  s.overwrite && s.desc.includes('当前时间表有 3 场考试') && s.desc.includes('备份中的 2 场完全替换') && s.desc.includes('不能撤销') && s.active === 'cancelOverwriteBtn',
+  JSON.stringify(s));
+await ev(`document.querySelector('#cancelOverwriteBtn').click()`);
+await wait(220);
+s = await ev(`({ overwrite: document.querySelector('#overwriteDialog').open, backup: document.querySelector('#backupDialog').open, cards: document.querySelectorAll('.exam-card').length, toast: document.querySelector('#toastText').textContent })`);
+check('取消 in the overwrite confirmation keeps the timetable and the backup dialog intact',
+  !s.overwrite && s.backup && s.cards === 3 && !/已用备份覆盖/.test(s.toast), JSON.stringify(s));
+await ev(`document.querySelector('#overwriteBackupBtn').click()`);
+await wait(260);
+await ev(`document.querySelector('#confirmOverwriteBtn').click()`);
+await wait(420);
+s = await ev(`({ overwrite: document.querySelector('#overwriteDialog').open, backup: document.querySelector('#backupDialog').open, cards: document.querySelectorAll('.exam-card').length, courses: [...document.querySelectorAll('.exam-course')].map(e => e.textContent), stored: JSON.parse(localStorage.getItem(${JSON.stringify(KEY)}) || '[]').length })`);
+check('覆盖导入 replaces the timetable after the second confirmation',
+  !s.overwrite && !s.backup && s.cards === 2 && s.stored === 2 && JSON.stringify(s.courses) === JSON.stringify(['覆盖课程一', '覆盖课程二']),
+  JSON.stringify(s));
+await ev(`localStorage.clear(); location.reload();`);
+await wait(320);
+
+// ---------- 8. OCR script carries SRI + manifest/SW are not requested on file:// ----------
 s = await ev(`(() => {
   const src = document.documentElement.innerHTML;
   return {
@@ -171,5 +218,5 @@ check('No console / runtime errors', errors.length === 0, JSON.stringify(errors)
 const failed = results.filter(x => !x.pass);
 console.log(`\nSUMMARY: ${results.length - failed.length}/${results.length} passed`);
 if (failed.length) failed.forEach(f => console.log('FAILED -> ' + f.name + ' :: ' + f.detail));
-ws.close();
+close();
 process.exit(failed.length ? 1 : 0);

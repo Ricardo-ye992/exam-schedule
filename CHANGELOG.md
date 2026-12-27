@@ -11,6 +11,36 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - (nothing yet)
 
+## [1.2.0] - 2026-12-27
+
+Polish release from the optimisation review: safe-editing guards (M3) and test-suite cleanup (S7).
+
+### Added
+
+- **Unsaved-changes guard for the exam form**: closing the add/edit sheet with a draft through
+  取消 / Esc / backdrop now opens a small confirm dialog (「继续编辑」/「放弃修改」) instead of
+  silently throwing the draft away. An untouched form still closes directly.
+- **Second confirmation before 覆盖当前数据**: the backup overwrite now names the current and
+  incoming exam counts and asks once more before replacing the timetable.
+- **`.editorconfig`** matching `.gitattributes` (LF, 2-space indent, trim trailing whitespace).
+
+### Changed
+
+- **Tests**: all 18 suites now share `tests/cdp-client.mjs` (CDP connection, pending map, console
+  error collection, `send` / `waitEvent` / `ev`, frozen-clock shim) instead of each carrying its
+  own ~35 lines of WebSocket boilerplate; ~1,000 duplicated lines removed.
+- **Tests**: removed four dead helpers in `cdp-test-phase4.mjs` that pointed at the deleted
+  detail sheet (`#detailDialog` / `.exam-bar-open`), and replaced a hand-rolled load-event wait
+  in `cdp-test-edit.mjs` with the shared `waitEvent`.
+- `cdp-test-v110.mjs` covers the new guards (unsaved cancel/Esc/backdrop, overwrite confirm +
+  cancel + confirm paths).
+
+### Fixed
+
+- Esc on a dirty exam sheet was not preventDefault-able through the native `cancel` event in
+  Chromium (the event is delivered non-cancelable), so the guard intercepts `keydown` in the
+  capture phase instead.
+
 ## [1.1.0] - 2026-12-26
 
 Second release: installable PWA, sample data that never goes stale, and hardening
@@ -87,6 +117,7 @@ First public release. Single-file, local-first exam timetable.
 - **Tests**: 18 browser suites (400+ assertions) driven over the Chrome
   DevTools Protocol plus a zero-dependency static lint.
 
-[Unreleased]: https://github.com/Ricardo-ye992/exam-schedule/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/Ricardo-ye992/exam-schedule/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.2.0
 [1.1.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.0.0
