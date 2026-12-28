@@ -57,6 +57,20 @@ for (const pat of [/\bconsole\.(log|debug|info|trace)\(/, /\bdebugger\b/, /\bTOD
   if (hit) fail('leftover debug marker: ' + hit[0]);
 }
 
+// 5b) index.html must be the build output of src/ (npm run build)
+try {
+  const srcDir = path.join(ROOT, 'src');
+  if (fs.existsSync(srcDir)) {
+    const rd = (d, ext) => fs.readdirSync(path.join(srcDir, d)).filter(f => f.endsWith(ext)).sort().map(f => fs.readFileSync(path.join(srcDir, d, f), 'utf8').replace(/\r\n/g, '\n'));
+    const built = fs.readFileSync(path.join(srcDir, 'shell', 'head.html'), 'utf8').replace(/\r\n/g, '\n')
+      + rd('styles', '.css').join('')
+      + fs.readFileSync(path.join(srcDir, 'shell', 'mid.html'), 'utf8').replace(/\r\n/g, '\n')
+      + rd('js', '.js').join('')
+      + fs.readFileSync(path.join(srcDir, 'shell', 'tail.html'), 'utf8').replace(/\r\n/g, '\n');
+    if (built !== html) fail('index.html is out of date with src/ (run: npm run build)');
+  }
+} catch (e) { fail('src/ build check failed: ' + e.message); }
+
 // 6) SPDX + version consistency
 if (!/SPDX-License-Identifier:\s*MIT/.test(html)) fail('missing SPDX-License-Identifier header');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -71,6 +85,16 @@ const swVer = swText.match(/const BUILD_VERSION = '([^']+)'/);
 if (!swVer) fail('sw.js has no BUILD_VERSION constant');
 else if (swVer[1] !== pkg.version) fail(`sw.js BUILD_VERSION (${swVer[1]}) != package.json version (${pkg.version})`);
 if (/register\('sw\.js\?v=/.test(html)) fail('index.html must not register sw.js with a ?v= query (pins update checks to the old URL)');
+// version.json (the in-page 更新日志 / "newer build published" feed) must match package.json.
+if (!fs.existsSync(path.join(ROOT, 'version.json'))) fail('version.json is missing (run: npm run version)');
+else {
+  try {
+    const vj = JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8'));
+    if (vj.app !== 'exam-schedule') fail('version.json app field is not exam-schedule');
+    if (vj.version !== pkg.version) fail(`version.json version (${vj.version}) != package.json (${pkg.version}) — run: npm run version`);
+    if (!Array.isArray(vj.releases) || !vj.releases.length) fail('version.json has no releases');
+  } catch (e) { fail('version.json is not valid JSON: ' + e.message); }
+}
 const chg = fs.existsSync(path.join(ROOT, 'CHANGELOG.md')) ? fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8') : '';
 if (chg && !chg.includes('## [' + pkg.version + ']')) fail(`CHANGELOG.md has no section for ${pkg.version}`);
 if (!fs.existsSync(path.join(ROOT, 'LICENSE'))) fail('LICENSE missing');

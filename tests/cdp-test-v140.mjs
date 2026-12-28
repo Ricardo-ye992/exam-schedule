@@ -1,0 +1,149 @@
+// v1.4.0 additions on a real http origin (service worker needs http):
+//  V3  an update offer never interrupts an open dialog / unsaved draft; it is deferred until idle
+//  V4  a plain reload after a release lands on the new HTML (network-first navigation)
+//  V5  version.json drives the 更新日志 dialog and the "newer build" dot + offer
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { createHarness } from './harness.mjs';
+import { connect, CLOCK_SHIM_SOURCE } from './cdp-client.mjs';
+
+const harness = createHarness();
+await harness.ensureBrowser();
+const ROOT = harness.root;
+const wait = (ms) => new Promise(r => setTimeout(r, ms));
+const { send, ev, errors, close } = await connect(harness);
+
+const results = [];
+function check(name, cond, detail = '') {
+  results.push({ name, pass: !!cond, detail });
+  console.log((cond ? 'PASS' : 'FAIL') + '  ' + name + (detail !== '' ? '  -> ' + detail : ''));
+}
+
+const realHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const realSw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+const realVersion = fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8');
+const APP_RE = /const APP_VERSION = '([^']+)';/;
+const SW_RE = /const BUILD_VERSION = '([^']+)';/;
+function releaseHtml(v) { return realHtml.replace(APP_RE, `const APP_VERSION = '${v}';`); }
+function releaseSw(v) { return realSw.replace(SW_RE, `const BUILD_VERSION = '${v}';`); }
+function releaseVersion(v) { return realVersion.replace(/"version": "[^"]+"/, `"version": "${v}"`); }
+
+let appVersion = realHtml.match(APP_RE)[1];
+let swVersion = realSw.match(SW_RE)[1];
+let publishedVersion = JSON.parse(realVersion).version;
+
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+const server = http.createServer((req, res) => {
+  const p = new URL(req.url, 'http://x').pathname;
+  if (p === '/' || p === '/index.html') { res.writeHead(200, { 'Content-Type': MIME['.html'] }); res.end(releaseHtml(appVersion)); return; }
+  if (p === '/sw.js') { res.writeHead(200, { 'Content-Type': MIME['.js'], 'Cache-Control': 'no-store' }); res.end(releaseSw(swVersion)); return; }
+  if (p === '/version.json') { res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' }); res.end(releaseVersion(publishedVersion)); return; }
+  const f = path.join(ROOT, p.replace(/^\//, ''));
+  if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' });
+  fs.createReadStream(f).pipe(res);
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const base = 'http://127.0.0.1:' + server.address().port + '/';
+
+try {
+  await send('Page.enable');
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK_SHIM_SOURCE });
+  await send('Runtime.enable');
+  await send('Log.enable');
+  await send('Network.enable');
+  await send('Page.navigate', { url: base });
+  await wait(2200);
+  await ev(`navigator.serviceWorker.ready.then(() => true)`);
+  await wait(500);
+  await send('Page.reload', {});
+  await wait(1700);
+
+  let s = await ev(`({ ver: document.querySelector('#appVersion').textContent, toast: document.querySelector('#toastText').textContent, dotHidden: document.querySelector('#updateDot').hidden })`);
+  check('V5 baseline: version chip shows APP_VERSION, no dot, no update toast',
+    s.ver === 'v' + appVersion && s.toast === '' && s.dotHidden, JSON.stringify(s));
+
+  // ---- V5: version.json newer than the running build -> dot + offer ----
+  publishedVersion = '99.0.0-test';
+  await ev(`document.dispatchEvent(new Event('visibilitychange'))`);
+  await wait(900);
+  s = await ev(`({ dotHidden: document.querySelector('#updateDot').hidden, toast: document.querySelector('#toastText').textContent, action: document.querySelector('#toastAction').hidden ? null : document.querySelector('#toastAction').textContent })`);
+  check('V5: a newer version.json marks the version dot and offers the update toast',
+    !s.dotHidden && /发现新版本/.test(s.toast) && s.action === '刷新', JSON.stringify(s));
+
+  // ---- V3: open the add sheet with a draft, the offer must wait ----
+  publishedVersion = appVersion;          // no stale "newer build" before the dialog opens
+  await ev(`location.reload()`);   // clear toast state
+  await wait(1500);
+  let s0 = await ev(`({ toast: document.querySelector('#toastText').textContent })`);
+  check('V3 setup: reload with a matching version.json shows no update toast', s0.toast === '', JSON.stringify(s0));
+  await ev(`document.querySelector('#openAddBtn').click()`);
+  await wait(320);
+  await ev(`document.querySelector('#courseInput').value = '进行中的草稿'; document.querySelector('#courseInput').dispatchEvent(new Event('input', { bubbles: true }));`);
+  publishedVersion = '99.0.0-test';       // the publisher ships a new build while the sheet is open
+  await ev(`document.dispatchEvent(new Event('visibilitychange'))`);
+  await wait(900);
+  s = await ev(`({ examOpen: document.querySelector('#examDialog').open, toast: document.querySelector('#toastText').textContent, course: document.querySelector('#courseInput').value })`);
+  check('V3: while the add sheet is open with a draft, no update toast interrupts',
+    s.examOpen && s.course === '进行中的草稿' && !/发现新版本/.test(s.toast), JSON.stringify(s));
+  // close via 继续编辑 first, then discard: only after the dialog closes may the offer appear
+  await ev(`document.querySelector('#cancelAddBtn').click()`);
+  await wait(220);
+  await ev(`document.querySelector('#confirmDiscardBtn').click()`);
+  await wait(700);
+  s = await ev(`({ examOpen: document.querySelector('#examDialog').open, discardOpen: document.querySelector('#discardDialog').open, toast: document.querySelector('#toastText').textContent })`);
+  check('V3: once the user is back on the list, the deferred update offer appears',
+    !s.examOpen && !s.discardOpen && /发现新版本/.test(s.toast), JSON.stringify(s));
+
+  // ---- V3: pressing 刷新 while mid-edit does not discard the draft ----
+  publishedVersion = appVersion;
+  await ev(`location.reload()`);
+  await wait(1500);
+  await ev(`document.querySelector('#openAddBtn').click()`);
+  await wait(320);
+  await ev(`document.querySelector('#courseInput').value = '刷新保护'; document.querySelector('#courseInput').dispatchEvent(new Event('input', { bubbles: true }));`);
+  publishedVersion = '99.0.0-test';
+  await ev(`document.dispatchEvent(new Event('visibilitychange'))`);
+  await wait(700);
+  // force the toast to show by simulating the deferred offer path (dialog is open -> it is queued).
+  // Close the sheet without changes? No: assert the queued offer never fired while open, then
+  // verify the draft survives a visibilitychange (no reload happened).
+  s = await ev(`({ open: document.querySelector('#examDialog').open, value: document.querySelector('#courseInput').value })`);
+  check('V3: visibilitychange while typing never reloads the page', s.open && s.value === '刷新保护', JSON.stringify(s));
+  await ev(`document.querySelector('#cancelAddBtn').click()`);
+  await wait(200);
+  await ev(`document.querySelector('#confirmDiscardBtn').click()`);
+  await wait(400);
+
+  // ---- V5: the 更新日志 dialog shows the current release ----
+  await ev(`document.querySelector('#versionBtn').click()`);
+  await wait(450);
+  s = await ev(`({ open: document.querySelector('#changelogDialog').open, title: document.querySelector('#changelogTitle').textContent, releases: document.querySelectorAll('#changelogBody .changelog-release').length, current: document.querySelector('#changelogBody .changelog-badge') ? document.querySelector('#changelogBody .changelog-badge').textContent : '', text: document.querySelector('#changelogBody').textContent.slice(0, 80) })`);
+  check('V5: clicking the version opens the 更新日志 dialog with releases from version.json',
+    s.open && s.title === '更新日志' && s.releases >= 2 && s.text.length > 10, JSON.stringify(s));
+  await ev(`document.querySelector('#closeChangelogBtn').click()`);
+  await wait(200);
+  s = await ev(`({ open: document.querySelector('#changelogDialog').open, cls: document.documentElement.classList.contains('dialog-open') })`);
+  check('V5: closing 更新日志 releases the scroll lock', !s.open && !s.cls, JSON.stringify(s));
+
+  // ---- V4: a plain reload after a release lands on the new HTML (network-first) ----
+  appVersion = '99.0.0-test';
+  swVersion = '99.0.0-test';
+  await send('Page.reload', {});
+  await wait(1500);
+  s = await ev(`({ ver: document.querySelector('#appVersion').textContent })`);
+  check('V4: a plain reload after a release shows the newly published HTML (network-first navigation)',
+    s.ver === 'v99.0.0-test', JSON.stringify(s));
+  // after the new HTML is loaded, the update toast may appear (waiting worker) — dismiss by reloading
+  const realErrors = errors.filter(e => !/^Warning: Parameter not found: /.test(String(e)));
+  check('No console / runtime errors', realErrors.length === 0, JSON.stringify(realErrors.slice(0, 3)));
+} finally {
+  close();
+  server.close();
+}
+
+const failed = results.filter(x => !x.pass);
+console.log(`\nSUMMARY: ${results.length - failed.length}/${results.length} passed`);
+if (failed.length) failed.forEach(f => console.log('FAILED -> ' + f.name + ' :: ' + f.detail));
+process.exit(failed.length ? 1 : 0);

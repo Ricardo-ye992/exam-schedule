@@ -1,12 +1,14 @@
 # Contributing to Exam Schedule
 
-Thanks for helping! This project is deliberately small: **one HTML file, zero runtime
-dependencies, zero build step**. Please keep that spirit.
+Thanks for helping! This project is deliberately small: **one HTML file delivered to users,
+zero runtime dependencies, zero bundler**. Please keep that spirit.
 
 ## Ground rules
 
-1. **No runtime dependencies, no build step.** The delivered artifact is `index.html`
-   and must keep working from `file://`. Don't add frameworks, bundlers, or CDN
+1. **No runtime dependencies, no bundler.** The delivered artifact is `index.html`
+   and must keep working from `file://`. Since v1.4.0 `index.html` is built from `src/`
+   by `scripts/build.mjs` (plain concatenation, no dependencies) — edit `src/`, run
+   `npm run build`, commit both. Don't add frameworks, bundlers, or CDN
    scripts (the OCR loader is the only allowed external fetch and its versions are pinned).
 2. **No real exam data.** Use the sample data (`示例课程甲/乙/丙`, `示例楼 101`…) or
    clearly fictional names in code, tests, fixtures, issues and screenshots. Never
@@ -24,10 +26,13 @@ dependencies, zero build step**. Please keep that spirit.
 Requirements: Node.js ≥ 22, and any Chromium-based browser (Edge or Chrome).
 
 ```bash
-npm run lint          # static checks (syntax, ids, ARIA refs, debug leftovers, version)
+npm run build         # src/ -> index.html (build:check only verifies)
+npm run lint          # static checks (syntax, ids, ARIA refs, debug leftovers, version, src == index.html)
+npm run test:unit     # pure-function unit tests (node --test, no browser)
 npm test              # all offline browser suites
 npm run test:ocr      # include the OCR suite (needs network for jsDelivr)
 npm run test:one ia   # run one suite by filename fragment
+npm run version       # regenerate version.json from CHANGELOG.md
 npm run screenshots   # regenerate docs/screenshots/ from sample data + a fixed clock
 npm run release       # rebuild release/ (single HTML + zip + SHA256SUMS.txt)
 ```
@@ -38,8 +43,9 @@ running DevTools endpoint (default `http://127.0.0.1:9334`).
 
 ## Releasing
 
-1. Bump `version` in `package.json`, `APP_VERSION` in `index.html` and the top section of
-   `CHANGELOG.md` together (`npm run lint` fails if they disagree).
+1. Bump `version` in `package.json`, `APP_VERSION` in `src/js/01-constants.js`, `BUILD_VERSION`
+   in `sw.js` and the top section of `CHANGELOG.md` together; then `npm run build` and
+   `npm run version` (`npm run lint` fails if any of them disagree).
 2. `npm run screenshots` if the UI changed; `npm run release` to rebuild `release/`.
 3. Commit, then `git tag -a vX.Y.Z -m "Exam Schedule vX.Y.Z"` and push the tag. The
    `Release` workflow rebuilds the artifacts on a clean machine, checks that the tag
@@ -47,10 +53,10 @@ running DevTools endpoint (default `http://127.0.0.1:9334`).
 4. Pushing `main` also deploys `index.html` to GitHub Pages via `pages.yml` (enable
    Pages → Source: GitHub Actions once in the repository settings).
 
-### Where things live inside `index.html`
+### Where things live
 
-The file is one `<style>` block followed by one `<script>` IIFE, both split by
-`/* ---------------- Section ---------------- */` banners:
+Source is in `src/` (`shell/`, `styles/`, `js/`); `index.html` is their concatenation.
+The script is one IIFE split by `/* ---------------- Section ---------------- */` banners:
 
 - **Constants & initial exam data** — storage keys, sample data, `APP_VERSION`
 - **Small helpers** — `$`, `$$`, `icon()`, `esc()`, date helpers
@@ -69,7 +75,7 @@ Prefer editing existing section helpers over adding new top-level globals.
 ## Pull requests
 
 - One concern per PR; describe **what changed**, **why**, and **which tests cover it**.
-- Run `npm run lint && npm test` before opening; CI runs the same.
+- Run `npm run build:check && npm run lint && npm run test:unit && npm test` before opening; CI runs the same.
 - New behaviour needs a test in `tests/` (follow the existing `cdp-test-*.mjs` style:
   `check(name, cond, detail)` lines and a final `SUMMARY`).
 - UI changes: attach before/after screenshots (light and dark) with sample data only.

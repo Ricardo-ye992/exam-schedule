@@ -13,7 +13,7 @@
  * A new worker waits (no unconditional skipWaiting) until the page tells it to take
  * over — the page shows a 「发现新版本，刷新后生效」 toast with a 刷新 button.
  */
-const BUILD_VERSION = '1.3.0';
+const BUILD_VERSION = '1.4.0';
 const CACHE_VERSION = 'exam-schedule-' + BUILD_VERSION;
 const SHELL = [
   './',
@@ -46,6 +46,12 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // never intercept the OCR CDN
+
+  // version.json is the "is there a newer build?" indicator: always network-only, never cached.
+  if (/\/version\.json$/.test(url.pathname)) {
+    event.respondWith(fetch(req, { cache: 'no-store' }).catch(() => new Response('', { status: 503 })));
+    return;
+  }
 
   const isNavigation = req.mode === 'navigate' || url.pathname === '/' || /\/index\.html$/.test(url.pathname);
   if (isNavigation) {

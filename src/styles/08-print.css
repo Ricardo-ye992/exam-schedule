@@ -1,0 +1,125 @@
+/* ============================================================
+   Adaptive details & preferences
+   ============================================================ */
+@media (min-width: 700px) {
+  .topbar-date { display: inline-block; }
+  .segmented { width: auto; }
+  .filter-backdrop { display: none; }
+}
+
+@media (max-width: 380px) {
+  .search-box { flex-basis: 160px; max-width: none; }
+  .topbar-inner { gap: 8px; }
+  .topbar .btn { padding: 0 12px; }
+  /* With the longer "Exam Schedule" wordmark, the add button collapses to a 44px glyph on narrow phones
+     so the brand, add and theme controls never collide (the button keeps its accessible name). */
+  .topbar .btn--prominent { width: 44px; min-width: 44px; padding: 0; gap: 0; }
+  .topbar .btn--prominent span { display: none; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .topbar {
+    background: var(--bg-grouped);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root[data-theme="light"] {
+    --label-2: rgba(60, 60, 67, 0.86);
+    --placeholder: rgba(60, 60, 67, 0.86);
+    --separator: rgba(60, 60, 67, 0.55);
+    --card-border: rgba(60, 60, 67, 0.32);
+    --field-bg: #d9d9df;
+  }
+  :root[data-theme="dark"] {
+    --label-2: rgba(235, 235, 245, 0.82);
+    --placeholder: rgba(235, 235, 245, 0.82);
+    --separator: rgba(235, 235, 245, 0.50);
+    --card-border: rgba(255, 255, 255, 0.24);
+    --field-bg: #3a3a3c;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Print / Save as PDF ---------- */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  :root, :root[data-theme="dark"] {
+    color-scheme: light;
+    --bg-grouped: #ffffff;
+    --bg-cell: #ffffff;
+    --field-bg: #ffffff;
+    --card-border: #8e8e93;
+    --card-shadow: none;
+    --label: #000000;
+    --label-2: #333333;
+    --separator: #b0b0b5;
+    --accent-text: #000000;
+    --accent-tint: transparent;
+    --status-done-fg: #000000;
+    --status-done-bg: #eeeeee;
+    --type-open: #000000;
+    --type-closed: #000000;
+    --type-present: #000000;
+  }
+  html, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .topbar, .skip-link, .controls, .results-bar, .stats-line, .sidebar, .page-footer,
+  .filter-panel, .filter-backdrop, .toast, .term-bar, .page-head-action, dialog {
+    display: none !important;
+  }
+  .page { max-width: none; margin: 0; padding: 0; }
+  .layout { display: block; }
+  .main-col { width: 100%; }
+  .page-head { margin: 0 0 14px; }
+  .page-title { font-size: 22px; }
+  .page-summary { color: #333333; }
+  .print-meta { display: block; margin: 4px 0 0; color: #333333; font-size: 12px; line-height: 1.5; }
+  .exam-list { gap: 12px; }
+  .day-group {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 8px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .day-rail { padding-top: 2px; }
+  .day-num { font-size: 20px; }
+  .day-rail::after { display: none; }
+  .day-stack { gap: 8px; }
+  .exam-card {
+    background: #ffffff !important;
+    border: 1px solid #000000 !important;
+    box-shadow: none !important;
+    padding: 8px 10px !important;
+    gap: 6px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .card-actions, .exam-foot { display: none !important; }
+  .exam-head { gap: 8px; }
+  .exam-course { font-size: 14px; }
+  .type-badge {
+    border: 1px solid #000000;
+    background: transparent !important;
+    color: #000000 !important;
+  }
+  .type-dot { background: #000000 !important; }
+  .exam-icon, .exam-notes .exam-icon { color: #000000 !important; }
+  .exam-notes { color: #000000 !important; }
+  .empty-state { display: none !important; }
+  .exam-card.is-completed { opacity: 1 !important; }
+  a[href]::after { content: none !important; }
+}

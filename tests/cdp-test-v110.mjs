@@ -303,6 +303,47 @@ for (const [file, toastPart, courses] of [
 await ev(`localStorage.clear(); location.reload();`);
 await wait(320);
 
+// ---------- 7b. L5: reminder tier checkboxes + ICS VALARM follow the chosen tiers ----------
+await ev(`localStorage.clear(); location.reload();`);
+await wait(420);
+let tiers = await ev(`({ boxHidden: document.querySelector('#remindTiers').hidden, tiers: [...document.querySelectorAll('#remindTiers input[data-tier]')].map(c => ({ k: c.dataset.tier, on: c.checked, disabled: c.disabled })) })`);
+check('Reminder tiers start hidden; 24h/1h are ticked and locked, 3d/30m optional and off',
+  tiers.boxHidden && tiers.tiers.length === 4 &&
+  tiers.tiers.find((t) => t.k === '24h').on && tiers.tiers.find((t) => t.k === '24h').disabled &&
+  tiers.tiers.find((t) => t.k === '1h').on && tiers.tiers.find((t) => t.k === '1h').disabled &&
+  !tiers.tiers.find((t) => t.k === '3d').on && !tiers.tiers.find((t) => t.k === '30m').on &&
+  !tiers.tiers.find((t) => t.k === '3d').disabled, JSON.stringify(tiers));
+await ev(`document.querySelector('#remindToggle').click()`);
+await wait(260);
+tiers = await ev(`({ boxHidden: document.querySelector('#remindTiers').hidden, pressed: document.querySelector('#remindToggle').getAttribute('aria-pressed') })`);
+check('Enabling reminders shows the tier checkboxes', tiers.pressed === 'true' && !tiers.boxHidden, JSON.stringify(tiers));
+await ev(`(() => { const cb = document.querySelector('#remindTiers input[data-tier="3d"]'); cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+await wait(200);
+let after3d = await ev(`({ prefs: JSON.parse(localStorage.getItem('final-exam-schedule-remind-prefs') || '{}'), toast: document.querySelector('#toastText').textContent })`);
+check('Ticking 提前 3 天 persists the tier and announces the active tiers',
+  after3d.prefs['3d'] === true && after3d.toast.indexOf('提前 3 天') !== -1, JSON.stringify(after3d));
+// export .ics and check the VALARM count follows the active tiers (3d + 24h + 1h = 3 per exam)
+const icsText = await ev(`(async () => {
+  const origCreate = URL.createObjectURL; let captured = null;
+  URL.createObjectURL = function (b) { captured = b; return origCreate.call(URL, b); };
+  const origClick = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () {};
+  document.querySelector('#exportCalendarBtn').click();
+  URL.createObjectURL = origCreate; HTMLAnchorElement.prototype.click = origClick;
+  return captured ? await captured.text() : '';
+})()`);
+const alarms = (icsText.match(/BEGIN:VALARM/g) || []).length;
+check('Exported .ics carries one VALARM per active tier per exam (3 tiers × 3 exams = 9)',
+  alarms === 9 && icsText.replace(/\r\n /g, '').includes('TRIGGER:-P3D'), JSON.stringify({ alarms }));
+// reload: the 3d tier and the reminder-on state must persist (no extra toggle click)
+await ev(`location.reload()`);
+await wait(520);
+const persisted = await ev(`({ on: document.querySelector('#remindTiers input[data-tier="3d"]').checked, pressed: document.querySelector('#remindToggle').getAttribute('aria-pressed'), boxHidden: document.querySelector('#remindTiers').hidden })`);
+check('The chosen tier and reminder-on state persist across reload', persisted.on && persisted.pressed === 'true' && !persisted.boxHidden, JSON.stringify(persisted));
+await ev(`(() => { const cb = document.querySelector('#remindTiers input[data-tier="3d"]'); cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+await wait(160);
+await ev(`localStorage.clear(); location.reload();`);
+await wait(420);
+
 // ---------- 8. OCR script carries SRI + manifest/SW are not requested on file:// ----------
 s = await ev(`(() => {
   const src = document.documentElement.innerHTML;

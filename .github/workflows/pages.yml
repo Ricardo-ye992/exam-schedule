@@ -27,11 +27,14 @@ jobs:
       - name: Lint before publishing
         run: node scripts/lint.mjs
 
+      - name: Refresh version.json from CHANGELOG
+        run: node scripts/make-version.mjs
+
       - name: Prepare static site (app shell + PWA files)
         run: |
           mkdir -p _site
           cp index.html _site/index.html
-          cp manifest.webmanifest sw.js _site/
+          cp manifest.webmanifest sw.js version.json _site/
           mkdir -p _site/docs/icons
           cp docs/icons/*.png _site/docs/icons/
           touch _site/.nojekyll

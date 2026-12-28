@@ -1,0 +1,52 @@
+/* ============================================================
+   Buttons
+   ============================================================ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-family: var(--font);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform var(--dur-fast) ease-out, opacity var(--dur-fast) ease-out, background var(--dur-fast) ease-out;
+}
+.btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+.btn:active { transform: scale(0.97); opacity: 0.88; }
+.btn--prominent { background: var(--accent-fill); color: #ffffff; }
+.btn--prominent:hover { background: var(--accent-hover); }
+.btn--tinted { background: var(--fill-2); color: var(--accent-text); }
+.btn--tinted:hover { background: var(--fill); }
+.btn--plain { background: transparent; color: var(--accent-text); font-weight: 500; padding: 0 10px; }
+.btn--plain:hover { background: var(--fill-2); }
+.btn--danger { background: var(--red-fill); color: #ffffff; }
+.btn--danger:hover { background: var(--red-hover); }
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--label-2);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--dur-fast) ease-out, color var(--dur-fast) ease-out, transform var(--dur-fast) ease-out;
+}
+.icon-btn svg { width: 18px; height: 18px; }
+.icon-btn:hover { background: var(--fill-2); color: var(--label); }
+.icon-btn:active { transform: scale(0.94); }
+

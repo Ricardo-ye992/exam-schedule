@@ -1,7 +1,22 @@
 # Architecture
 
-Exam Schedule is **one HTML file** (`index.html`) with one inline `<style>` and one inline
-`<script>` (IIFE, `'use strict'`). No bundler, no framework, no runtime dependency.
+Exam Schedule ships as **one HTML file** (`index.html`) with one inline `<style>` and one inline
+`<script>` (IIFE, `'use strict'`). No framework, no runtime dependency.
+
+Since v1.4.0 the file is **built** from `src/` by `scripts/build.mjs` (zero dependencies):
+
+| Path | Role |
+| --- | --- |
+| `src/shell/head.html` | `<!DOCTYPE …>` through `<style>` (incl. the theme bootstrap script) |
+| `src/styles/NN-*.css` | 8 files in order (tokens → topbar → buttons → shell → timeline → sidebar → dialogs → print) |
+| `src/shell/mid.html` | `</style>` … `<script>` + the `<body>` markup |
+| `src/js/NN-*.js` | 23 files in order (01-constants … 21-init, 22-test-hooks, 23-changelog) — one IIFE body |
+| `src/shell/tail.html` | `})();` `</script></body></html>` |
+
+`npm run build` concatenates them with no extra separators (byte-identical to the pre-split
+file); `npm run build:check` fails when `index.html` is stale, and `npm run lint` does the same.
+`version.json` is generated from `CHANGELOG.md` by `scripts/make-version.mjs` (`npm run version`).
+
 Everything below refers to sections inside that script (search for the
 `/* ---------------- Section ---------------- */` banners).
 
@@ -149,6 +164,12 @@ the filter panel is open.
   An uncontrolled first load never shows the toast.
 - Never register `sw.js?v=<version>`: that pins the browser's update check to the old URL and
   the update would never be noticed.
+- `version.json` (app/version/releases from CHANGELOG) is **network-only** in the SW; when its
+  version is newer than `APP_VERSION` the footer version chip gets a dot and the same
+  「发现新版本」 toast is offered. The version chip opens the 「更新日志」 dialog (#changelogDialog).
+- V3: `userBusy()` (an open `<dialog>` or a running OCR) suppresses the toast/reload; the offer
+  is queued (`pendingUpdateOffer`) and flushed on dialog `close` / OCR end. A reload requested
+  mid-edit keeps the draft and asks the user to finish first.
 
 ## Storage keys
 
@@ -170,6 +191,10 @@ Keys keep the historical `final-exam-schedule-*` prefix so existing users do not
 
 ## Tests
 
+Pure helpers are unit-tested in Node (`npm run test:unit` → `node --test tests/unit/*.test.mjs`,
+~75 tests, no browser). `tests/run-unit.mjs` evaluates `src/js/*.js` against a small DOM stub and
+reads `window.__examSchedulePure` (installed by `src/js/22-test-hooks.js`).
+
 `tests/cdp-test-*.mjs` are standalone scripts: each connects to a Chromium DevTools endpoint
 (provided by `tests/harness.mjs`), drives the real page and prints `PASS/FAIL` lines plus a
 `SUMMARY: n/m passed` line. `tests/run-all.mjs` runs them all; `npm run lint` runs the static
@@ -187,6 +212,11 @@ overwrite confirmation).
 | Path | Purpose |
 | --- | --- |
 | `index.html` | The whole application: inline CSS + JS, sample data, `APP_VERSION` |
+| `src/` | The hand-maintained source: `shell/*.html`, `styles/*.css`, `js/*.js` (see top of this file) |
+| `scripts/build.mjs` | Concatenates `src/` into `index.html` (byte-stable); `--check` fails when stale |
+| `scripts/make-version.mjs` | Writes `version.json` (latest 5 releases from CHANGELOG) for the 更新日志 dialog and the newer-build dot |
+| `tests/unit/*.test.mjs`, `tests/run-unit.mjs` | Node unit tests for pure helpers (DOM-stub loader, no browser) |
+| `version.json` | Release feed served next to `index.html` (never cached by the service worker) |
 | `scripts/lint.mjs` | Zero-dependency static gate: script syntax, unique ids, ARIA references, no debug leftovers, SPDX + version consistency, and release/ freshness (committed html + SHA256SUMS match `index.html`) |
 | `scripts/make-screenshots.mjs` | Rebuilds `docs/screenshots/*.png` from sample data with a frozen clock (`Emulation.setTimezoneOverride` + a `Date` shim) |
 | `scripts/make-release.mjs` | Writes `release/exam-schedule-v<version>.html`, a reproducible `.zip` (own zip writer + `node:zlib`) and `SHA256SUMS.txt`; refuses to run when `APP_VERSION`, `package.json` and `CHANGELOG.md` disagree |

@@ -1769,8 +1769,89 @@ dialog::backdrop {
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
+.version-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -12px 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.version-link:hover { background: var(--fill-2); }
+@media print { .version-link { margin: 0; min-height: 0; min-width: 0; } }
+.version-link:hover { color: var(--accent-hover); }
+.version-link:focus-visible { outline: 2px solid var(--accent-fill); outline-offset: 2px; }
+.update-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 0 0 4px;
+  border-radius: 50%;
+  background: var(--danger-text);
+  vertical-align: middle;
+}
+.update-dot[hidden] { display: none; }
+.changelog-dialog .sheet { max-width: 560px; }
+.sheet-head-spacer { justify-self: end; width: 60px; }
+.changelog-body { margin: 0; padding: 0; }
+.changelog-release { margin: 0 0 18px; }
+.changelog-release:last-child { margin-bottom: 0; }
+.changelog-release-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 6px;
+}
+.changelog-version { font-weight: 600; color: var(--label); }
+.changelog-date { color: var(--label-2); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.changelog-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.changelog-notes { margin: 0; padding-left: 18px; color: var(--label-2); font-size: 0.8125rem; line-height: 1.6; }
+.changelog-notes li { margin: 0 0 4px; }
+.changelog-empty { color: var(--label-2); font-size: 0.875rem; }
+.changelog-more { margin: 10px 0 0; font-size: 0.75rem; color: var(--label-2); }
 .remind-toggle[aria-pressed="true"] { background: var(--accent-fill); color: #ffffff; }
 .remind-toggle[aria-pressed="true"]:hover { background: var(--accent-hover); }
+.remind-tiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+}
+.remind-tier {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--label-2);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.remind-tier input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent-fill);
+}
+.remind-tier input:disabled { opacity: 0.75; cursor: default; }
 @media (max-width: 899px) {
   .tools-groups { grid-template-columns: minmax(0, 1fr); }
   .tools-group,
@@ -2201,7 +2282,13 @@ dialog::backdrop {
               <span id="remindToggleLabel">开启考试提醒</span>
             </button>
           </div>
-          <p class="tools-note">.ics 可导入手机或电脑日历，自带提前 24 小时与 1 小时提醒；开启页面提醒后，页面打开期间到点弹出通知，标题栏同步显示下一场倒计时。</p>
+          <div class="remind-tiers" id="remindTiers" role="group" aria-label="提醒档位" hidden>
+            <label class="remind-tier"><input type="checkbox" data-tier="3d"><span>提前 3 天</span></label>
+            <label class="remind-tier"><input type="checkbox" data-tier="24h" checked disabled><span>提前 24 小时</span></label>
+            <label class="remind-tier"><input type="checkbox" data-tier="1h" checked disabled><span>提前 1 小时</span></label>
+            <label class="remind-tier"><input type="checkbox" data-tier="30m"><span>提前 30 分钟</span></label>
+          </div>
+          <p class="tools-note">.ics 可导入手机或电脑日历，自带所选档位的提醒；开启页面提醒后，页面打开期间到点弹出通知，标题栏同步显示下一场倒计时。</p>
         </section>
         <section class="tools-group" aria-labelledby="printHeading">
           <h3 class="tools-group-title" id="printHeading">打印清单</h3>
@@ -2211,7 +2298,7 @@ dialog::backdrop {
           <p class="tools-note">只保留标题与当前显示的考试清单，自动切换为黑白高对比排版。</p>
         </section>
       </div>
-      <p class="tools-about" id="aboutLine">Exam Schedule <span id="appVersion">v1.0.0</span> · 数据只保存在本机浏览器 · MIT 许可</p>
+      <p class="tools-about" id="aboutLine">Exam Schedule <button class="version-link" type="button" id="versionBtn" title="查看更新日志"><span id="appVersion">v1.0.0</span></button><span class="update-dot" id="updateDot" hidden aria-hidden="true"></span> · 数据只保存在本机浏览器 · MIT 许可</p>
     </section>
   </footer>
 </div>
@@ -2435,6 +2522,17 @@ dialog::backdrop {
   </div>
 </dialog>
 
+<dialog class="sheet-dialog changelog-dialog" id="changelogDialog" aria-labelledby="changelogTitle">
+  <div class="sheet">
+    <header class="sheet-head">
+      <button class="btn btn--plain sheet-cancel" type="button" id="closeChangelogBtn">关闭</button>
+      <h2 class="sheet-title" id="changelogTitle">更新日志</h2>
+      <span class="sheet-head-spacer" aria-hidden="true"></span>
+    </header>
+    <div class="sheet-body" id="changelogBody" tabindex="-1"></div>
+  </div>
+</dialog>
+
 <div class="toast" id="toast" role="status" aria-live="polite">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
   <span id="toastText"></span>
@@ -2446,7 +2544,7 @@ dialog::backdrop {
   'use strict';
 
   /* ---------------- Constants & initial exam data ---------------- */
-  const APP_VERSION = '1.3.0';
+  const APP_VERSION = '1.4.0';
   const STORAGE_KEY = 'final-exam-schedule-v2';
   const LEGACY_STORAGE_KEY = 'final-exam-schedule-v1';
   const LEGACY_SEED_IDS = ['seed-math', 'seed-english', 'seed-ds', 'seed-linear', 'seed-marx', 'seed-se'];
@@ -2525,7 +2623,12 @@ dialog::backdrop {
     if (typeof exam.datetime !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(exam.datetime)) return false;
     const parsed = parseLocal(exam.datetime);
     if (isNaN(parsed.getTime())) return false;
+    // Date() rolls invalid days/times over (2027-02-30 -> Mar 2, 25:00 -> next day); reject
+    // anything that does not round-trip so a bad backup/bulk row cannot silently shift.
+    const ymd = exam.datetime.slice(0, 16);
+    if (parsed.getFullYear() + '-' + pad2(parsed.getMonth() + 1) + '-' + pad2(parsed.getDate()) + 'T' + pad2(parsed.getHours()) + ':' + pad2(parsed.getMinutes()) !== ymd) return false;
     if (exam.endTime && !/^\d{2}:\d{2}$/.test(exam.endTime)) return false;
+    if (exam.endTime && (Number(exam.endTime.slice(0, 2)) > 23 || Number(exam.endTime.slice(3, 5)) > 59)) return false;
     return true;
   }
 
@@ -4098,6 +4201,7 @@ dialog::backdrop {
       ocrCancel.hidden = true;
       ocrReset.hidden = !ocrImage.getAttribute('src');
       setOcrProgress(null);
+      if (typeof window.__examScheduleFlushUpdate === 'function') window.__examScheduleFlushUpdate();
     }
   }
   ocrTrigger.addEventListener('click', function () { ocrFile.click(); });
@@ -5019,8 +5123,20 @@ dialog::backdrop {
   const APP_NAME = 'Exam Schedule';
   const REMIND_KEY = 'final-exam-schedule-remind';
   const REMINDED_KEY = 'final-exam-schedule-reminded';
+  const REMIND_PREFS_KEY = 'final-exam-schedule-remind-prefs';
   const REMIND_24H_MS = 24 * 60 * 60 * 1000;
   const REMIND_1H_MS = 60 * 60 * 1000;
+  // Optional reminder tiers. '24h' and '1h' are always on (the historical behaviour); the
+  // others can be switched on in the 日历与提醒 panel and are persisted in REMIND_PREFS_KEY.
+  const REMIND_TIERS = [
+    { key: '3d',  ms: 3 * 24 * 60 * 60 * 1000, label: '提前 3 天',  icsTrigger: '-P3D', icsDesc: '3 天后考试：', defaultOn: false },
+    { key: '24h', ms: 24 * 60 * 60 * 1000,     label: '提前 24 小时', icsTrigger: '-PT24H', icsDesc: '明天考试：', defaultOn: true },
+    { key: '1h',  ms: 60 * 60 * 1000,          label: '提前 1 小时',  icsTrigger: '-PT1H', icsDesc: '1 小时后考试：', defaultOn: true },
+    { key: '30m', ms: 30 * 60 * 1000,          label: '提前 30 分钟', icsTrigger: '-PT30M', icsDesc: '30 分钟后考试：', defaultOn: false }
+  ];
+  const REMIND_TIER_BY_KEY = {};
+  REMIND_TIERS.forEach(function (t) { REMIND_TIER_BY_KEY[t.key] = t; });
+  let remindTiers = {};
   const BASE_TITLE = 'Exam Schedule';
   const exportCalendarBtn = $('#exportCalendarBtn');
   const remindToggle = $('#remindToggle');
@@ -5105,16 +5221,13 @@ dialog::backdrop {
       if (exam.term) descLines.push('学期：' + exam.term);
       if (exam.notes) descLines.push('备注：' + exam.notes);
       lines.push('DESCRIPTION:' + icsEscape(descLines.join('\n')));
-      lines.push('BEGIN:VALARM');
-      lines.push('ACTION:DISPLAY');
-      lines.push('TRIGGER:-PT24H');
-      lines.push('DESCRIPTION:' + icsEscape('明天考试：' + exam.course));
-      lines.push('END:VALARM');
-      lines.push('BEGIN:VALARM');
-      lines.push('ACTION:DISPLAY');
-      lines.push('TRIGGER:-PT1H');
-      lines.push('DESCRIPTION:' + icsEscape('1 小时后考试：' + exam.course));
-      lines.push('END:VALARM');
+      activeRemindTiers().forEach(function (tier) {
+        lines.push('BEGIN:VALARM');
+        lines.push('ACTION:DISPLAY');
+        lines.push('TRIGGER:' + tier.icsTrigger);
+        lines.push('DESCRIPTION:' + icsEscape(tier.icsDesc + exam.course));
+        lines.push('END:VALARM');
+      });
       lines.push('END:VEVENT');
     });
     lines.push('END:VCALENDAR');
@@ -5141,6 +5254,34 @@ dialog::backdrop {
 
   function readRemindPref() {
     try { return window.localStorage.getItem(REMIND_KEY) === 'on' ? 'on' : 'off'; } catch (err) { return 'off'; }
+  }
+  function defaultRemindTiers() {
+    const out = {};
+    REMIND_TIERS.forEach(function (t) { out[t.key] = t.defaultOn; });
+    return out;
+  }
+  function normalizeRemindTiers(input) {
+    const out = defaultRemindTiers();
+    if (input && typeof input === 'object') {
+      REMIND_TIERS.forEach(function (t) {
+        if (typeof input[t.key] === 'boolean') out[t.key] = input[t.key];
+        if (t.defaultOn) out[t.key] = true; // the two original tiers cannot be turned off
+      });
+    }
+    return out;
+  }
+  function readRemindTiers() {
+    try {
+      const raw = window.localStorage.getItem(REMIND_PREFS_KEY);
+      if (!raw) return defaultRemindTiers();
+      return normalizeRemindTiers(JSON.parse(raw));
+    } catch (err) { return defaultRemindTiers(); /* ignore corrupt prefs */ }
+  }
+  function writeRemindTiers() {
+    try { window.localStorage.setItem(REMIND_PREFS_KEY, JSON.stringify(remindTiers)); } catch (err) { /* storage unavailable */ }
+  }
+  function activeRemindTiers() {
+    return REMIND_TIERS.filter(function (t) { return remindTiers[t.key]; });
   }
   function writeRemindPref(value) {
     try { window.localStorage.setItem(REMIND_KEY, value); } catch (err) { /* storage unavailable */ }
@@ -5169,9 +5310,12 @@ dialog::backdrop {
     const start = parseLocal(exam.datetime).getTime();
     const end = examEnd(exam).getTime();
     if (now >= end) return '';
-    if (now >= start - REMIND_1H_MS && now < start) return '1h';
-    if (now >= start - REMIND_24H_MS && now < start - REMIND_1H_MS) return '24h';
-    return '';
+    // Tightest (smallest ms) active tier whose window [start - ms, start) contains `now`.
+    let best = null;
+    activeRemindTiers().forEach(function (t) {
+      if (now >= start - t.ms && now < start && (!best || t.ms < best.ms)) best = t;
+    });
+    return best ? best.key : '';
   }
   function notifyExamReminder(exam, level) {
     const start = parseLocal(exam.datetime);
@@ -5184,6 +5328,8 @@ dialog::backdrop {
     else if (dayDiff === 0) head = '今天';
     else if (dayDiff === 1) head = '明天';
     else head = dayDiff + ' 天后';
+    if (level === '30m') head = '30 分钟后';
+    else if (level === '3d') head = '3 天后';
     const title = head + '考试：' + exam.course;
     const body = formatFullTime(exam) + ' · ' + exam.location;
     if ('Notification' in window && window.Notification.permission === 'granted') {
@@ -5220,7 +5366,8 @@ dialog::backdrop {
       if (exam.status === 'completed' || exam.locked) return;
       const start = parseLocal(exam.datetime).getTime();
       if (start <= now) return;
-      [start - REMIND_24H_MS, start - REMIND_1H_MS].forEach(function (t) {
+      activeRemindTiers().forEach(function (tier) {
+        const t = start - tier.ms;
         if (t > now && t < next) next = t;
       });
     });
@@ -5236,6 +5383,16 @@ dialog::backdrop {
     const on = remindPref === 'on';
     remindToggle.setAttribute('aria-pressed', String(on));
     remindToggleLabel.textContent = on ? '考试提醒已开启' : '开启考试提醒';
+    renderRemindTiers();
+  }
+  function renderRemindTiers() {
+    const box = $('#remindTiers');
+    if (!box) return;
+    box.hidden = remindPref !== 'on';
+    $$('input[data-tier]', box).forEach(function (cb) {
+      cb.checked = !!remindTiers[cb.dataset.tier];
+      if (REMIND_TIER_BY_KEY[cb.dataset.tier] && REMIND_TIER_BY_KEY[cb.dataset.tier].defaultOn) cb.disabled = true;
+    });
   }
   function setRemindPref(value) {
     remindPref = value === 'on' ? 'on' : 'off';
@@ -5286,6 +5443,25 @@ dialog::backdrop {
       settle();
     }
   });
+
+  const remindTiersBox = $('#remindTiers');
+  if (remindTiersBox) {
+    remindTiersBox.addEventListener('change', function (event) {
+      const cb = event.target.closest('input[data-tier]');
+      if (!cb) return;
+      const key = cb.dataset.tier;
+      if (!REMIND_TIER_BY_KEY[key] || REMIND_TIER_BY_KEY[key].defaultOn) return;
+      remindTiers[key] = cb.checked;
+      writeRemindTiers();
+      // Re-arm the timer and resync so a freshly enabled tier can fire immediately if already in range.
+      if (remindPref === 'on') {
+        syncReminders();
+        scheduleReminderTimer();
+        const onLabels = activeRemindTiers().map(function (t) { return t.label; }).join('、');
+        showToast('提醒档位：' + onLabels);
+      }
+    });
+  }
 
   function updateTitleCountdown() {
     const next = findNextExam();
@@ -5470,6 +5646,7 @@ dialog::backdrop {
     updateSearchClear();
     updateFilterTrigger();
     remindPref = readRemindPref();
+    remindTiers = readRemindTiers();
     remindedMap = loadReminded();
     updateRemindButton();
     syncReminders();
@@ -5512,23 +5689,69 @@ dialog::backdrop {
   // A new service worker only counts as an update when it belongs to a DIFFERENT build than this
   // page: the first-ever visit also fires updatefound (no controller yet) and must stay silent.
   let updateToastShown = false;
+  let pendingUpdateOffer = false;   // an update was noticed while busy (worker may be null for version.json)
+  let pendingUpdateWorker = null;   // a waiting worker we have not told the user about yet
+  let pendingUpdateReload = false;  // user pressed 刷新 while a sheet was open — reload once idle
+
+  // "Busy" = something the user is in the middle of: an open dialog (add/edit draft, import,
+  // confirm) or an OCR run. While busy we never toast or reload — the offer is deferred until
+  // the user is back on the plain list, so a running edit or recognition is never interrupted.
+  function userBusy() {
+    if (typeof ocrState !== 'undefined' && ocrState.busy) return true;
+    return !!document.querySelector('dialog[open]');
+  }
+
+  function applyUpdate(worker) {
+    try { if (worker) worker.postMessage('SKIP_WAITING'); } catch (err) { /* worker already gone */ }
+    // Reload once the new worker takes over; if it never does, reload anyway so a stuck
+    // waiting worker can never leave the user without a way forward.
+    let reloaded = false;
+    const doReload = function () { if (!reloaded) { reloaded = true; location.reload(); } };
+    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', doReload, { once: true });
+    window.setTimeout(doReload, 1200);
+  }
+
   function showUpdateToast(worker) {
     if (updateToastShown) return;
+    if (userBusy()) { pendingUpdateWorker = worker; pendingUpdateOffer = true; return; }
     updateToastShown = true;
     showToast('发现新版本，刷新后生效', {
       actionLabel: '刷新',
       duration: 12000,
       onAction: function () {
-        try { if (worker) worker.postMessage('SKIP_WAITING'); } catch (err) { /* worker already gone */ }
-        // Reload once the new worker takes over; if it never does, reload anyway so a stuck
-        // waiting worker can never leave the user without a way forward.
-        let reloaded = false;
-        const doReload = function () { if (!reloaded) { reloaded = true; location.reload(); } };
-        if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', doReload, { once: true });
-        window.setTimeout(doReload, 1200);
+        if (userBusy() || isExamFormDirty()) {
+          // Mid-edit: do not throw the draft away — remember the request and finish once idle.
+          pendingUpdateWorker = worker;
+          pendingUpdateReload = true;
+          pendingUpdateOffer = true;
+          showToast('请先完成或关闭当前编辑，再刷新更新', { duration: 4000 });
+          return;
+        }
+        applyUpdate(worker);
       }
     });
   }
+
+  // Called when a dialog closes / OCR ends: now that the user is idle, either finish a deferred
+  // reload or show the deferred 「发现新版本」 offer.
+  function flushPendingUpdate() {
+    if (!pendingUpdateOffer || userBusy()) return;
+    const worker = pendingUpdateWorker;
+    pendingUpdateWorker = null;
+    pendingUpdateOffer = false;
+    if (pendingUpdateReload) {
+      pendingUpdateReload = false;
+      applyUpdate(worker);
+      return;
+    }
+    updateToastShown = false;
+    showUpdateToast(worker);
+  }
+  document.addEventListener('close', function () { window.setTimeout(flushPendingUpdate, 0); }, true);
+  window.__examScheduleFlushUpdate = flushPendingUpdate; // test hook (also called after OCR ends)
+  // version.json says a newer build exists: reuse the same 「发现新版本」 offer (no worker to
+  // talk to — the reload alone picks up the new HTML because navigations are network-first).
+  window.__examScheduleOfferUpdate = function () { showUpdateToast(null); };
 
   function registerServiceWorker() {
     if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
@@ -5572,6 +5795,138 @@ dialog::backdrop {
 
   init();
   registerServiceWorker();
+
+  /* ---------------- Test hooks (pure functions for node --test) ---------------- */
+  // Only these pure helpers are exposed; the page never reads this object at runtime.
+  if (typeof window !== 'undefined') {
+    window.__examSchedulePure = {
+      esc: esc,
+      parseLocal: parseLocal,
+      isValidExam: isValidExam,
+      termForDate: termForDate,
+      parseTermValue: parseTermValue,
+      composeTerm: composeTerm,
+      termYearLabel: termYearLabel,
+      termHalfLabel: termHalfLabel,
+      normalizeExam: normalizeExam,
+      examEnd: examEnd,
+      examSpan: examSpan,
+      examSignature: examSignature,
+      formatDate: formatDate,
+      formatFullTime: formatFullTime,
+      shortName: shortName,
+      tokenize: tokenize,
+      examMatches: examMatches,
+      highlightText: highlightText,
+      makeExamCandidate: makeExamCandidate,
+      parseIcsDateTime: parseIcsDateTime,
+      parseIcsText: parseIcsText,
+      parseBulkText: parseBulkText,
+      icsEscape: icsEscape,
+      icsFold: icsFold,
+      buildIcs: buildIcs,
+      defaultExams: defaultExams,
+      reminderLevel: reminderLevel,
+      activeRemindTiers: activeRemindTiers,
+      REMIND_TIERS: REMIND_TIERS,
+      setRemindTiersForTest: function (tiers) { remindTiers = normalizeRemindTiers(tiers || {}); }
+    };
+  }
+
+  /* ---------------- Version info & 更新日志 (V5) ---------------- */
+  // version.json is written by scripts/make-version.mjs and served next to index.html on
+  // http(s). It carries the latest few releases (version, date, notes) so the footer version
+  // can open an in-app 更新日志 dialog and tell the user when a newer build is published.
+  const versionBtn = $('#versionBtn');
+  const updateDot = $('#updateDot');
+  const changelogDialog = $('#changelogDialog');
+  const changelogBody = $('#changelogBody');
+  const closeChangelogBtn = $('#closeChangelogBtn');
+  let versionInfo = null;
+  let versionInfoRequest = null;
+
+  // `force` re-fetches: the file changes whenever a release is published, so a cached copy
+  // would hide the next release from a tab that has been open for a while.
+  function loadVersionInfo(force) {
+    if (versionInfo && !force) return Promise.resolve(versionInfo);
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') return Promise.resolve(null);
+    if (versionInfoRequest && !force) return versionInfoRequest;
+    versionInfoRequest = fetch('version.json', { cache: 'no-store' })
+      .then(function (res) { return res && res.ok ? res.json() : null; })
+      .then(function (data) {
+        if (data && data.app === 'exam-schedule' && typeof data.version === 'string') versionInfo = data;
+        return versionInfo;
+      })
+      .catch(function () { return versionInfo; })
+      .finally(function () { versionInfoRequest = null; });
+    return versionInfoRequest;
+  }
+
+  function compareVersions(a, b) {
+    const pa = String(a).split('.').map(function (n) { return parseInt(n, 10) || 0; });
+    const pb = String(b).split('.').map(function (n) { return parseInt(n, 10) || 0; });
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      const d = (pa[i] || 0) - (pb[i] || 0);
+      if (d !== 0) return d > 0 ? 1 : -1;
+    }
+    return 0;
+  }
+
+  // A newer build is published: mark the version chip with a dot and (through the same toast
+  // used by the service-worker path) offer a reload. Never interrupts an open dialog — the
+  // V3 flushPendingUpdate path handles that.
+  function checkPublishedVersion() {
+    return loadVersionInfo(true).then(function (info) {
+      if (!info || !info.version) return false;
+      const newer = compareVersions(info.version, APP_VERSION) > 0;
+      if (updateDot) updateDot.hidden = !newer;
+      if (newer && typeof window.__examScheduleOfferUpdate === 'function') window.__examScheduleOfferUpdate(null);
+      return newer;
+    });
+  }
+
+  function renderChangelog() {
+    if (!changelogBody) return;
+    const info = versionInfo;
+    const releases = info && Array.isArray(info.releases) && info.releases.length ? info.releases : null;
+    if (!releases) {
+      changelogBody.innerHTML = '<p class="changelog-empty">没有可显示的更新记录。</p>';
+      return;
+    }
+    changelogBody.innerHTML = releases.map(function (r) {
+      const isCurrent = r.version === APP_VERSION;
+      const badge = isCurrent ? '<span class="changelog-badge">当前版本</span>' : '';
+      const notes = (r.notes || []).map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('');
+      return '<section class="changelog-release">' +
+        '<h3 class="changelog-release-head"><span class="changelog-version">v' + esc(r.version) + '</span>' +
+        '<span class="changelog-date">' + esc(r.date || '') + '</span>' + badge + '</h3>' +
+        '<ul class="changelog-notes">' + notes + '</ul>' +
+      '</section>';
+    }).join('') + '<p class="changelog-more">完整记录见仓库的 CHANGELOG.md。</p>';
+  }
+
+  function openChangelog() {
+    renderChangelog();
+    if (!changelogDialog.open) changelogDialog.showModal();
+    syncModalClass();
+    window.requestAnimationFrame(function () { if (changelogBody) changelogBody.focus(); });
+    // Refresh in the background for the next open (and to clear the update dot if caught up).
+    loadVersionInfo().then(function (info) {
+      if (info) { renderChangelog(); checkPublishedVersion(); }
+    });
+  }
+
+  if (versionBtn) versionBtn.addEventListener('click', openChangelog);
+  if (closeChangelogBtn) closeChangelogBtn.addEventListener('click', function () { if (changelogDialog.open) changelogDialog.close(); });
+  if (changelogDialog) {
+    changelogDialog.addEventListener('click', function (event) { if (event.target === changelogDialog) changelogDialog.close(); });
+    changelogDialog.addEventListener('close', function () { syncModalClass(); });
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) checkPublishedVersion();
+  });
+  loadVersionInfo().then(function () { checkPublishedVersion(); });
+  window.__examScheduleCheckVersion = checkPublishedVersion;
 })();
 </script>
 </body>

@@ -20,6 +20,12 @@ jobs:
       - name: Lint (syntax, ids, ARIA refs, SPDX, version)
         run: node scripts/lint.mjs
 
+      - name: Check src/ builds into index.html
+        run: node scripts/build.mjs --check
+
+      - name: Unit tests (pure helpers, no browser)
+        run: npm run test:unit
+
       - name: Check release checksums
         run: cd release && sha256sum -c SHA256SUMS.txt
 
