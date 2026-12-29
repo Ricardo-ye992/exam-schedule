@@ -46,6 +46,19 @@ test('entries within a release are ordered 新增 → 改进 → 修正', () => 
   }
 });
 
+test('entries are grouped by category THEN scope (功能 before 界面, no interleaving)', () => {
+  const SCOPE = { 功能: 0, 界面: 1 };
+  const rank = (e) => ORDER[e.slice(0, 2)] * 2 + SCOPE[e.slice(3, 5)];
+  for (const [v, list] of Object.entries(ann)) {
+    let prev = -1;
+    for (const e of list) {
+      const r = rank(e);
+      assert.ok(r >= prev, `${v}: 「${e}」 breaks the 新增→改进→修正 / 功能→界面 grouping`);
+      prev = r;
+    }
+  }
+});
+
 test('entries contain no internal item codes, file names or jargon', () => {
   for (const [v, list] of Object.entries(ann)) {
     for (const e of list) for (const re of BAD) assert.equal(re.test(e), false, `${v} matches ${re}: ${e}`);

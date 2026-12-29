@@ -6117,9 +6117,12 @@ dialog::backdrop {
   // release date on the right in year-month-day order (「2025年3月8日」, formatDate), then entries
   // in the form
   //   新增／改进／修正：功能／界面 - 描述
-  // grouped in that order (新增 → 改进 → 修正). The wording comes from docs/announcements.json
-  // (→ version.json releases[].entries), written for users — never the developer CHANGELOG.
+  // grouped by category (新增 → 改进 → 修正) and, inside a category, by scope (功能 → 界面), so
+  // the same kind of change stays together and never interleaves. The wording comes from
+  // docs/announcements.json (→ version.json releases[].entries), written for users — never the
+  // developer CHANGELOG.
   const ENTRY_GROUPS = ['新增', '改进', '修正'];
+  const ENTRY_SCOPES = ['功能', '界面'];
 
   // Full date in year-month-day order, e.g. 2025-03-08 → 「2025年3月8日」. Unlike the old
   // relative label (今天／昨天／N 周前) this stays unambiguous no matter when the dialog is opened.
@@ -6148,13 +6151,19 @@ dialog::backdrop {
       const badge = isCurrent ? '<span class="changelog-badge">当前版本</span>' : '';
       const raw = Array.isArray(r.entries) ? r.entries : [];
       const parsed = raw.map(entryTone).filter(Boolean);
+      // 新增 → 改进 → 修正, and within each category 功能 → 界面; unknown scopes keep their order.
       const groups = ENTRY_GROUPS.map(function (g) {
-        const items = parsed.filter(function (p) { return p.group === g; });
-        if (!items.length) return '';
-        // Flat entries like the reference: 新增 entries first, then 改进, then 修正; each line
-        // carries its own prefix (「新增：功能 - 」) and a group starts with a little more air.
+        const inGroup = parsed.map(function (p, i) { return { p: p, i: i }; }).filter(function (x) { return x.p.group === g; });
+        if (!inGroup.length) return '';
+        inGroup.sort(function (a, b) {
+          const sa = ENTRY_SCOPES.indexOf(a.p.scope), sb = ENTRY_SCOPES.indexOf(b.p.scope);
+          return (sa === -1 ? 99 : sa) - (sb === -1 ? 99 : sb) || a.i - b.i;
+        });
+        // Flat entries like the reference: each line carries its own prefix
+        // (「新增：功能 - 」) and a category starts with a little more air.
         return '<div class="cl-group">' +
-          items.map(function (it) {
+          inGroup.map(function (x) {
+            const it = x.p;
             return '<p class="cl-entry"><span class="cl-entry-head">' + esc(it.group) + '：' + esc(it.scope) + ' - </span>' + esc(it.text) + '</p>';
           }).join('') +
         '</div>';

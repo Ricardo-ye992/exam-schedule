@@ -136,8 +136,11 @@ try {
     const head = first.querySelector('.cl-head');
     const ver = head.querySelector('.cl-ver').textContent;
     const time = head.querySelector('.cl-time').textContent;
-    const order = entries.map(e => ({ 新增: 0, 改进: 1, 修正: 2 }[e.slice(0, 2)]));
+    const rank = (e) => ({ 新增: 0, 改进: 1, 修正: 2 }[e.slice(0, 2)] * 2 + ({ 功能: 0, 界面: 1 }[e.slice(3, 5)]));
+    const order = entries.map(rank);
     const ok = entries.every(e => /^(新增|改进|修正)：\\s*(功能|界面)\\s*-\\s*\\S/.test(e));
+    // Grouped by category (新增→改进→修正) and inside a category by scope (功能→界面): the
+    // rank sequence must never go backwards, so 改进·功能 cannot sit between 改进·界面 lines.
     const sorted = order.every((o, i) => i === 0 || o >= order[i - 1]);
     const timeRight = Math.round(head.querySelector('.cl-time').getBoundingClientRect().right) >= Math.round(head.getBoundingClientRect().right) - 2;
     const total = document.querySelectorAll('#changelogBody .cl-entry').length;

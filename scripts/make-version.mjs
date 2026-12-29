@@ -52,6 +52,9 @@ const FORBIDDEN = [
 ];
 const ENTRY_RE = /^(新增|改进|修正)[：:]\s*(功能|界面)\s*[-–—]\s*\S/;
 const ORDER = { 新增: 0, 改进: 1, 修正: 2 };
+const SCOPE_ORDER = { 功能: 0, 界面: 1 };
+// Full grouping key: category first (新增 → 改进 → 修正), then scope (功能 → 界面).
+const entryRank = (e) => { const m = e.match(/^(新增|改进|修正)[：:]\s*(功能|界面)/); return m ? ORDER[m[1]] * 2 + SCOPE_ORDER[m[2]] : 99; };
 const problems = [];
 const releases = [];
 // Every released version, newest first and down to the very first one — the 版本历史记录 dialog
@@ -61,13 +64,13 @@ for (const { version, date } of dates) {
   const list = Array.isArray(raw) ? raw.map((x) => String(x || '').trim()).filter(Boolean)
     : (typeof raw === 'string' ? raw.split('\n').map((x) => x.trim()).filter(Boolean) : []);
   if (!list.length) problems.push(`docs/announcements.json has no entries for ${version}`);
-  let prevOrder = -1;
+  let prevRank = -1;
   for (const entry of list) {
     if (!ENTRY_RE.test(entry)) problems.push(`entry for ${version} must start with 「新增／改进／修正：功能／界面 - 描述」: ${entry.slice(0, 40)}`);
     else {
-      const ord = ORDER[entry.slice(0, 2)];
-      if (ord < prevOrder) problems.push(`entries for ${version} must be ordered 新增 → 改进 → 修正: ${entry.slice(0, 30)}`);
-      prevOrder = ord;
+      const r = entryRank(entry);
+      if (r < prevRank) problems.push(`entries for ${version} must be grouped 新增→改进→修正, and 功能→界面 inside a group: ${entry.slice(0, 30)}`);
+      prevRank = r;
     }
     if (entry.length > 90) problems.push(`entry for ${version} is too long (${entry.length} chars): ${entry.slice(0, 30)}…`);
     for (const re of FORBIDDEN) {

@@ -100,12 +100,14 @@ else {
     const BAD = [/\b[ULMV]\d+\b/, /\b(?:CHANGELOG|README|version\.json|localStorage|axe|OCR|PWA|src\/|scripts\/|tests\/)/i, /[\w-]+\.(?:js|mjs|json|css|html|md)\b/];
     const ENTRY = /^(新增|改进|修正)[：:]\s*(功能|界面)\s*[-–—]\s*\S/;
     const ORDER = { 新增: 0, 改进: 1, 修正: 2 };
+    const SCOPE_ORDER = { 功能: 0, 界面: 1 };
+    const rank = (e) => { const m = e.match(/^(新增|改进|修正)[：:]\s*(功能|界面)/); return m ? ORDER[m[1]] * 2 + SCOPE_ORDER[m[2]] : 99; };
     for (const r of (vj.releases || [])) {
       if (!Array.isArray(r.entries) || !r.entries.length) { fail(`version.json release ${r.version} has no entries`); continue; }
       let prev = -1;
       for (const e of r.entries) {
         if (!ENTRY.test(e)) fail(`version.json entry ${r.version} is not 「新增／改进／修正：功能／界面 - 描述」: ${String(e).slice(0, 30)}`);
-        else { const o = ORDER[e.slice(0, 2)]; if (o < prev) fail(`version.json entries ${r.version} are not ordered 新增 → 改进 → 修正`); prev = o; }
+        else { const o = rank(e); if (o < prev) fail(`version.json entries ${r.version} are not grouped 新增→改进→修正 (功能→界面 within a group)`); prev = o; }
         for (const re of BAD) { const hit = e.match(re); if (hit) fail(`version.json entry ${r.version} contains internal detail "${hit[0]}"`); }
       }
       if (r.notes) fail(`version.json release ${r.version} still carries raw CHANGELOG notes`);

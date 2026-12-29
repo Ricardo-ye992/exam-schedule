@@ -1,2 +1,2 @@
-aff9b8868cec40ef60416afaad8ea01e92f72deece9dd2d09486958fb3e4cc58  exam-schedule-v1.6.0.html
-b81928495ac05fa8007dceee3c6a28df337452edfec88fb4710a42101675e7c1  exam-schedule-v1.6.0.zip
+1eba0bfd89bef4843ec081d4c9384413aad3b6c59453bf3fcfaaba1ab84332ba  exam-schedule-v1.6.0.html
+0b2e949e0d336a8b409665277f9a26002ca169ebe9f35d641806b42d729bdbd6  exam-schedule-v1.6.0.zip
