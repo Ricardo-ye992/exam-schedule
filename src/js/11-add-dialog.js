@@ -81,15 +81,15 @@
 
   /* Term field: 学年 select + 秋季/春季 select → hidden #termInput holds "2026-2027 秋". */
   const TERM_HALVES = ['秋', '春'];
+  // Candidates start at the current academic year and run 4 years ahead: past academic years
+  // are no longer offered as new choices. `current` keeps a stored term selectable when editing
+  // an older exam (otherwise select.value would fall back to an empty selection), and stored
+  // exams no longer add their old years to the list.
   function collectTermYears(current) {
     const base = parseTermValue(termForDate(new Date()));
     const baseYear = base ? Number(base.year) : new Date().getFullYear();
     const set = [];
-    for (let y = baseYear - 4; y <= baseYear + 4; y++) set.push(String(y));
-    state.exams.forEach(function (exam) {
-      const p = parseTermValue(exam.term);
-      if (p && !set.includes(p.year)) set.push(p.year);
-    });
+    for (let y = baseYear; y <= baseYear + 4; y++) set.push(String(y));
     if (current && !set.includes(current)) set.push(current);
     return set.sort();
   }

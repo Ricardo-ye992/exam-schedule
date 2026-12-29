@@ -194,6 +194,20 @@ for (const w of [320, 360, 390, 480, 520, 640, 699, 700, 768, 980, 1024, 1280, 1
 }
 check('No horizontal overflow at 13 widths (panel open and closed)', issues.length === 0, JSON.stringify(issues));
 
+// 10b. U2: the search placeholder must fit the input at every width (it cannot ellipsize).
+let phIssues = [];
+for (const w of [320, 360, 380, 390, 519, 520, 700, 1440]) {
+  await setViewport(w, 900, w < 700);
+  await new Promise(r => setTimeout(r, 120));
+  const ph = await ev(`(() => {
+    const inp = document.querySelector('#searchInput'); const cs = getComputedStyle(inp);
+    const c = document.createElement('canvas').getContext('2d'); c.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+    return { text: inp.placeholder, need: Math.ceil(c.measureText(inp.placeholder).width), avail: inp.clientWidth, fs: parseFloat(cs.fontSize) };
+  })()`);
+  if (!ph.text || ph.need > ph.avail || ph.fs < 16) phIssues.push([w, ph]);
+}
+check('搜索占位在所有宽度不被截断（文本宽 ≤ 输入可用宽，字号不缩小到 16px 以下）', phIssues.length === 0, JSON.stringify(phIssues));
+
 // 11. Dark theme panel surface
 await setViewport(1440, 1000, false);
 await ev(`localStorage.setItem('final-exam-schedule-theme', 'light'); location.reload();`);
@@ -206,6 +220,25 @@ await shot('filterpanel-desktop-dark.png');
 
 await click('#filterClose');
 check('No console / runtime errors', errors.length === 0, JSON.stringify(errors));
+// U6: stats separators and the narrow results-bar
+{
+  await setViewport(1440, 900, false);
+  await ev(`localStorage.setItem('final-exam-schedule-theme', 'light'); location.reload();`);
+  await new Promise(r => setTimeout(r, 700));
+  const sep = await ev(`(() => { const el = document.querySelector('#statsLine span + span'); return el ? getComputedStyle(el, '::before').color : null; })()`);
+  check('统计行「·」分隔符使用次级文字色（不再用 --separator 画线色）', sep === 'rgba(60, 60, 67, 0.8)', String(sep));
+  let bars = [];
+  for (const w of [360, 390, 480]) {
+    await setViewport(w, 900, w < 700);
+    await new Promise(r => setTimeout(r, 200));
+    const h = await ev(`Math.round(document.querySelector('.results-bar').getBoundingClientRect().height)`);
+    bars.push([w, h]);
+  }
+  check('360–480 下统计栏保持单行（高度 ≤ 22px）', bars.every(b => b[1] <= 22), JSON.stringify(bars));
+  const h320 = await (async () => { await setViewport(320, 900, true); await new Promise(r => setTimeout(r, 200)); return ev(`Math.round(document.querySelector('.results-bar').getBoundingClientRect().height)`); })();
+  check('320 下统计栏最多两行（高度 ≤ 42px，原为 65px 三行）', h320 <= 42, String(h320));
+}
+
 const failed = results.filter(x => !x.pass);
 console.log(`\nSUMMARY: ${results.length - failed.length}/${results.length} passed`);
 if (failed.length) failed.forEach(f => console.log('FAILED -> ' + f.name + ' :: ' + f.detail));

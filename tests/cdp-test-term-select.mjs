@@ -109,13 +109,15 @@ check('Term field is two native selects (学年 + 秋季/春季) with hidden mir
   JSON.stringify(t));
 check('Term selects use the same 48px / 12px-radius / 15px type as the date & time fields',
   t.yH === 48 && t.hH === 48 && t.yFont === '15px' && t.yRadius === '12px' && t.yW >= 120 && t.hW >= 90, JSON.stringify({ yH: t.yH, hH: t.hH, yW: t.yW, hW: t.hW, font: t.yFont, radius: t.yRadius }));
-check('Year options cover the current academic year ±4 and include every stored term year',
-  ['2022', '2023', '2024', '2025', '2026', '2027', '2028', '2029', '2030'].every(y => t.yearOpts.some(x => x.startsWith(y + '-'))), JSON.stringify(t.yearOpts));
+// U3: the year list starts at the CURRENT academic year and runs 4 years ahead; past years are
+// not offered as new choices (a stored historical term stays selectable when editing that exam).
+check('Year options start at the current academic year (2026) and run 4 years ahead, no past years',
+  JSON.stringify(t.yearOpts) === JSON.stringify(['2026-2027', '2027-2028', '2028-2029', '2029-2030', '2030-2031']), JSON.stringify(t.yearOpts));
 
 // both directions compose the stored value
-await pickTerm('2025', '春');
+await pickTerm('2027', '春');
 let c1 = await termSnap();
-check('学年 2025 + 春季 → shows 2025-2026 春季 and stores 2025-2026 春', c1.yearText === '2025-2026' && c1.halfText === '春季' && c1.hidden === '2025-2026 春', JSON.stringify(c1));
+check('学年 2027 + 春季 → shows 2027-2028 春季 and stores 2027-2028 春', c1.yearText === '2027-2028' && c1.halfText === '春季' && c1.hidden === '2027-2028 春', JSON.stringify(c1));
 await pickTerm('2027', '秋');
 let c2 = await termSnap();
 check('学年 2027 + 秋季 → shows 2027-2028 秋季 and stores 2027-2028 秋', c2.yearText === '2027-2028' && c2.halfText === '秋季' && c2.hidden === '2027-2028 秋', JSON.stringify(c2));
@@ -143,11 +145,11 @@ await clickByCourse('春季课程', '.edit-btn', 320);
 let e1 = await termSnap();
 check('Edit dialog prefills 学年 / 秋季-春季 from the stored term',
   e1.year === '2026' && e1.half === '春' && e1.yearText === '2026-2027' && e1.halfText === '春季' && e1.hidden === '2026-2027 春', JSON.stringify(e1));
-await pickTerm('2025', '春');
+await pickTerm('2028', '春');
 await ev(`document.querySelector('#examForm').requestSubmit()`);
 await wait(560);
 let e2 = await ev(`(() => { const e = JSON.parse(localStorage.getItem(${JSON.stringify(KEY)}) || '[]').find(x => x.id === 'q2'); return { term: e && e.term, summary: document.querySelector('#resultSummary').textContent }; })()`);
-check('Changing the selects on edit moves the exam to the new term', e2.term === '2025-2026 春', JSON.stringify(e2));
+check('Changing the selects on edit moves the exam to the new term', e2.term === '2028-2029 春', JSON.stringify(e2));
 
 // ---------- 5. Legacy / non-standard terms stay editable ----------
 await clickByCourse('自定义半季课程', '.edit-btn', 320);
@@ -263,6 +265,29 @@ await ev('localStorage.clear();');
 await ev('location.reload()');
 await wait(800);
 check('No console / runtime errors', errors.length === 0, JSON.stringify(errors));
+
+// ---------- 10. U3: historical term stays selectable when editing an older record ----------
+// Editing an exam whose stored term is 2025-2026 春 must keep that year in the list so the
+// select shows the stored value instead of falling back to an empty selection.
+await reloadFixture([{ id: 'hist-1', course: '旧学期课程', datetime: '2027-02-01T09:00', endTime: '11:00', location: '示例楼 101', type: '闭卷', status: 'pending', locked: false, term: '2025-2026 春', notes: '' }]);
+await clickByCourse('旧学期课程', '.edit-btn', 320);
+let hist = await termSnap();
+check('Editing an exam stored in 2025-2026 春 keeps its year selectable and prefilled',
+  hist.year === '2025' && hist.half === '春' && hist.hidden === '2025-2026 春' && hist.yearOpts.includes('2025-2026') &&
+  hist.yearOpts.includes('2026-2027') && !hist.yearOpts.includes('2024-2025'),
+  JSON.stringify({ year: hist.year, half: hist.half, hidden: hist.hidden, opts: hist.yearOpts }));
+await ev(`document.querySelector('#examForm').requestSubmit()`);
+await wait(420);
+let histSaved = await ev(`(() => { const e = JSON.parse(localStorage.getItem(${JSON.stringify(KEY)}) || '[]').find(x => x.id === 'hist-1'); return e && e.term; })()`);
+check('Saving the historical edit preserves 2025-2026 春', histSaved === '2025-2026 春', String(histSaved));
+
+// and opening the add sheet fresh again must not offer past years (regression guard)
+await ev(`document.querySelector('#openAddBtn').click()`);
+await wait(320);
+let freshAfter = await termSnap();
+check('A fresh add sheet again offers only the current year and the next four (no 2025-2026)',
+  JSON.stringify(freshAfter.yearOpts) === JSON.stringify(['2026-2027', '2027-2028', '2028-2029', '2029-2030', '2030-2031']),
+  JSON.stringify(freshAfter.yearOpts));
 
 const failed = results.filter(x => !x.pass);
 console.log(`\nSUMMARY: ${results.length - failed.length}/${results.length} passed`);

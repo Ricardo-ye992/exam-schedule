@@ -21,9 +21,23 @@
     showToast('这页数据来自更新版本的 Exam Schedule，已进入只读模式；请刷新页面以更新后使用', { duration: 8000 });
   }
 
+  // V7: a copy opened from file:// is a snapshot — it has no service worker and no version
+  // check, so say so once in the about line (the http(s) page keeps its update dot + 版本历史记录).
+  function showLocalCopyNote() {
+    if (location.protocol !== 'file:') return;
+    const about = $('#aboutLine');
+    if (!about || $('#localCopyNote')) return;
+    const note = document.createElement('span');
+    note.id = 'localCopyNote';
+    note.className = 'about-note';
+    note.textContent = ' · 下载版不自动更新：请到在线页获取新版';
+    about.appendChild(note);
+  }
+
   function init() {
     const verEl = $('#appVersion');
     if (verEl) verEl.textContent = 'v' + APP_VERSION;
+    showLocalCopyNote();
     state.exams = loadExams();
     sortExams();
     syncAutoCompletion(false);

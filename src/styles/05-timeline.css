@@ -207,7 +207,7 @@
   cursor: pointer;
   transition: background var(--dur-fast) ease-out, color var(--dur-fast) ease-out;
 }
-.status-toggle svg { width: 15px; height: 15px; flex-shrink: 0; }
+.status-toggle svg { width: 16px; height: 16px; flex-shrink: 0; }
 .status-toggle:hover { background: var(--fill); color: var(--label); }
 .status-toggle.is-completed {
   background: var(--status-done-bg);

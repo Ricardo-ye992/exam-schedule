@@ -465,7 +465,8 @@ html.dialog-open, html.dialog-open body { overflow: hidden; }
   background: var(--field-bg);
   transition: box-shadow var(--dur-fast) ease-out;
 }
-.search-box:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+/* U8: match the 3px outline + 2px offset ring every other control uses (was a 2px shadow). */
+.search-box:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 .search-icon {
   position: absolute;
@@ -492,6 +493,9 @@ html.dialog-open, html.dialog-open body { overflow: hidden; }
   appearance: none;
 }
 .search-input::placeholder { color: var(--placeholder); opacity: 1; }
+/* The placeholder text is chosen per viewport width in JS (syncSearchPlaceholder): the
+   full hint is too wide for the input at any width and text-overflow does not apply to
+   placeholders. Font size stays 16px on purpose (smaller inputs trigger iOS zoom). */
 .search-input:focus { outline: none; }
 .search-input:focus-visible { outline: none; }
 .search-input::-webkit-search-decoration,
@@ -514,7 +518,7 @@ html.dialog-open, html.dialog-open body { overflow: hidden; }
   cursor: pointer;
   transition: color var(--dur-fast) ease-out, background var(--dur-fast) ease-out;
 }
-.search-clear svg { width: 17px; height: 17px; }
+.search-clear svg { width: 16px; height: 16px; }
 .search-clear:hover { color: var(--label); background: var(--fill-2); }
 
 /* Segmented control — type filter */
@@ -687,6 +691,10 @@ html.dialog-open, html.dialog-open body { overflow: hidden; }
   gap: 4px 12px;
   min-width: 0;
 }
+/* U6: at narrow widths the stats row used to drop under the count and wrap into a third
+   line with a squashed "共 N 场考试". Let the count stay on one line, let the stats sit on
+   the same row when they fit (>=390px) or wrap as one block below it on 320px. */
+.results-count { white-space: nowrap; }
 .results-count { margin: 0; font-variant-numeric: tabular-nums; }
 .active-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .filter-chip {
@@ -718,7 +726,7 @@ html.dialog-open, html.dialog-open body { overflow: hidden; }
   gap: 4px;
   white-space: nowrap;
 }
-.sort-note svg { width: 13px; height: 13px; }
+.sort-note svg { width: 16px; height: 16px; }
 .stats-line {
   display: flex;
   flex-wrap: wrap;
@@ -734,9 +742,18 @@ html.dialog-open, html.dialog-open body { overflow: hidden; }
 .stats-line span + span::before {
   content: "·";
   margin-right: 6px;
-  color: var(--separator);
+  /* U6: a text separator is not a 0.5px rule — --separator gave 1.60:1; --label-2 keeps ≥4.5:1 */
+  color: var(--label-2);
 }
 .stats-line strong { color: var(--label); font-weight: 600; }
+@media (max-width: 480px) {
+  .results-bar { flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 0; }
+  .results-left { flex: 0 0 auto; }
+  .results-meta { flex: 1 1 auto; justify-content: flex-end; gap: 0 6px; }
+  .stats-line { gap: 2px 4px; font-size: 0.75rem; }
+  .stats-line span + span::before { margin-right: 4px; }
+  .sort-note { display: none; }
+}
 /* V6: read-only banner shown when stored data comes from a newer release */
 .readonly-banner {
   margin: 0 0 16px;
@@ -958,7 +975,7 @@ html.dialog-open, html.dialog-open body { overflow: hidden; }
   cursor: pointer;
   transition: background var(--dur-fast) ease-out, color var(--dur-fast) ease-out;
 }
-.status-toggle svg { width: 15px; height: 15px; flex-shrink: 0; }
+.status-toggle svg { width: 16px; height: 16px; flex-shrink: 0; }
 .status-toggle:hover { background: var(--fill); color: var(--label); }
 .status-toggle.is-completed {
   background: var(--status-done-bg);
@@ -1412,16 +1429,19 @@ dialog::backdrop {
   background: var(--bg-grouped);
 }
 .ocr-import-head {
+  /* U5: button on its own line, note underneath spanning the card width — at 390px the note
+     used to wrap to 3 lines beside the button and the two rows differed in height. */
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
 }
 .ocr-trigger { padding: 0 14px; }
 .bulk-import-row { margin-top: 8px; }
 .bulk-import-row[hidden] { display: none; }
 .ocr-note {
-  flex: 1 1 160px;
+  flex: 1 1 auto;
+  width: 100%;
   color: var(--label-2);
   font-size: 0.75rem;
   line-height: 1.4;
@@ -1566,7 +1586,12 @@ dialog::backdrop {
   background-repeat: no-repeat;
   background-position: right 8px center;
   background-size: 15px 15px;
+  transition: background-color var(--dur-fast) ease-out, border-color var(--dur-fast) ease-out;
 }
+/* U7: the two term selects are custom-drawn (appearance:none) and had no hover feedback;
+   the segmented control inside the sheet already inherits the page hover rule. */
+.term-field .term-part:hover { background-color: var(--fill); }
+.term-field .term-part:active { transform: scale(0.99); }
 
 .time-grid {
   display: grid;
@@ -1589,7 +1614,7 @@ dialog::backdrop {
   font-size: 0.8125rem;
   line-height: 1.4;
 }
-.field-error svg { width: 14px; height: 14px; margin-top: 2px; flex-shrink: 0; }
+.field-error svg { width: 16px; height: 16px; margin-top: 2px; flex-shrink: 0; }
 .field-group.has-error .field-error { display: flex; }
 
 .form-segmented {
@@ -1607,7 +1632,10 @@ dialog::backdrop {
 @media (min-width: 520px) {
   .time-grid { grid-template-columns: 1.15fr 1fr 1fr; }
   .field-group--date { grid-column: auto; }
-  .extra-grid { grid-template-columns: 1.25fr 1fr; }
+  /* U4: the notes placeholder (208px) must fit its column; the old 1.25fr 1fr split left the
+     notes field ~168–196px of text room. Give notes the larger share instead of shrinking the
+     placeholder. */
+  .extra-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
 }
 
 @media (min-width: 640px) {
@@ -1771,6 +1799,7 @@ dialog::backdrop {
   font-size: 0.75rem;
   line-height: 1.5;
 }
+.about-note { white-space: normal; }
 .tools-about {
   margin: 14px 0 0;
   padding-top: 12px;
@@ -1910,6 +1939,16 @@ dialog::backdrop {
   accent-color: var(--accent-fill);
 }
 .remind-tier input:disabled { opacity: 0.75; cursor: default; }
+/* U9: from 900px the three columns used to wrap the 日历与提醒 buttons into 2 rows (3rd one
+   alone). Keep the row on one line and trim button padding/font slightly so the 3 buttons fit
+   inside the column at 900px (238px) through 1440px (345px). */
+@media (min-width: 900px) {
+  .tools-actions { flex-wrap: nowrap; gap: 6px; }
+  .tools-actions .btn { padding: 0 10px; font-size: 0.8125rem; white-space: nowrap; }
+  .tools-group { padding: 14px 12px 2px; }
+  .tools-group:nth-child(2) { padding-left: 12px; }
+  .tools-group:first-child { padding-left: 0; }
+}
 @media (max-width: 899px) {
   .tools-groups { grid-template-columns: minmax(0, 1fr); }
   .tools-group,
@@ -2022,7 +2061,7 @@ dialog::backdrop {
   transition: opacity 0.2s ease-out, transform 0.28s var(--ease-sheet);
 }
 .toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
-.toast svg { width: 17px; height: 17px; flex-shrink: 0; }
+.toast svg { width: 16px; height: 16px; flex-shrink: 0; }
 .toast-action {
   display: inline-flex;
   align-items: center;
@@ -2215,7 +2254,8 @@ dialog::backdrop {
         <div class="search-box" role="search">
           <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
           <label class="visually-hidden" for="searchInput">搜索课程名称、地点、备注或考试类型</label>
-          <input class="search-input" id="searchInput" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="搜索课程名称、地点、备注或考试类型（按 / 聚焦）" aria-controls="examList">
+          <span class="visually-hidden" id="searchHint">按 / 聚焦搜索，按 n 打开添加考试</span>
+          <input class="search-input" id="searchInput" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="搜索课程、地点、备注或类型" aria-describedby="searchHint" aria-controls="examList">
           <button class="search-clear" type="button" id="searchClear" aria-label="清除搜索" title="清除搜索" hidden>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
@@ -2627,7 +2667,7 @@ dialog::backdrop {
   'use strict';
 
   /* ---------------- Constants & initial exam data ---------------- */
-  const APP_VERSION = '1.5.3';
+  const APP_VERSION = '1.6.0';
   const STORAGE_KEY = 'final-exam-schedule-v2';
   // Schema version of the stored exam list. Absent means "v1 era" (the key was written without a
   // marker); a value greater than this build understands switches the page to read-only so a
@@ -3329,6 +3369,27 @@ dialog::backdrop {
   const filterDone = $('#filterDone');
   const filterActive = $('#filterActive');
 
+  // Placeholder picked from the widest wording that actually fits the input. The full hint
+  // (「搜索课程名称、地点、备注或考试类型…」) is wider than the input at every width, and
+  // text-overflow does not apply to placeholders, so the wording steps down with the box
+  // instead of being clipped. Shortcut hints live in #searchHint (aria-describedby).
+  const SEARCH_PLACEHOLDERS = ['搜索课程、地点、备注或类型', '搜索课程、地点、备注', '搜索课程、地点', '搜索课程'];
+  const measureCtx = (function () { try { return document.createElement('canvas').getContext('2d'); } catch (err) { return null; } })();
+  function syncSearchPlaceholder() {
+    if (!measureCtx || typeof window.getComputedStyle !== 'function') { searchInput.placeholder = SEARCH_PLACEHOLDERS[0]; return; }
+    const cs = window.getComputedStyle(searchInput);
+    const avail = searchInput.clientWidth;
+    if (!avail) { searchInput.placeholder = SEARCH_PLACEHOLDERS[0]; return; }
+    measureCtx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+    let pick = SEARCH_PLACEHOLDERS[SEARCH_PLACEHOLDERS.length - 1];
+    for (let i = 0; i < SEARCH_PLACEHOLDERS.length; i++) {
+      if (measureCtx.measureText(SEARCH_PLACEHOLDERS[i]).width <= avail) { pick = SEARCH_PLACEHOLDERS[i]; break; }
+    }
+    searchInput.placeholder = pick;
+  }
+  syncSearchPlaceholder();
+  window.addEventListener('resize', syncSearchPlaceholder);
+
   function updateSearchClear() {
     searchClear.hidden = searchInput.value.length === 0;
   }
@@ -3691,15 +3752,15 @@ dialog::backdrop {
 
   /* Term field: 学年 select + 秋季/春季 select → hidden #termInput holds "2026-2027 秋". */
   const TERM_HALVES = ['秋', '春'];
+  // Candidates start at the current academic year and run 4 years ahead: past academic years
+  // are no longer offered as new choices. `current` keeps a stored term selectable when editing
+  // an older exam (otherwise select.value would fall back to an empty selection), and stored
+  // exams no longer add their old years to the list.
   function collectTermYears(current) {
     const base = parseTermValue(termForDate(new Date()));
     const baseYear = base ? Number(base.year) : new Date().getFullYear();
     const set = [];
-    for (let y = baseYear - 4; y <= baseYear + 4; y++) set.push(String(y));
-    state.exams.forEach(function (exam) {
-      const p = parseTermValue(exam.term);
-      if (p && !set.includes(p.year)) set.push(p.year);
-    });
+    for (let y = baseYear; y <= baseYear + 4; y++) set.push(String(y));
     if (current && !set.includes(current)) set.push(current);
     return set.sort();
   }
@@ -5780,9 +5841,23 @@ dialog::backdrop {
     showToast('这页数据来自更新版本的 Exam Schedule，已进入只读模式；请刷新页面以更新后使用', { duration: 8000 });
   }
 
+  // V7: a copy opened from file:// is a snapshot — it has no service worker and no version
+  // check, so say so once in the about line (the http(s) page keeps its update dot + 版本历史记录).
+  function showLocalCopyNote() {
+    if (location.protocol !== 'file:') return;
+    const about = $('#aboutLine');
+    if (!about || $('#localCopyNote')) return;
+    const note = document.createElement('span');
+    note.id = 'localCopyNote';
+    note.className = 'about-note';
+    note.textContent = ' · 下载版不自动更新：请到在线页获取新版';
+    about.appendChild(note);
+  }
+
   function init() {
     const verEl = $('#appVersion');
     if (verEl) verEl.textContent = 'v' + APP_VERSION;
+    showLocalCopyNote();
     state.exams = loadExams();
     sortExams();
     syncAutoCompletion(false);

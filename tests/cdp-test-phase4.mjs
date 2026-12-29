@@ -353,16 +353,16 @@ let addForm = await ev(`({
 })`);
 check('Add dialog prefills 学年 + 秋季/春季 selects (required, no free-text term box)',
   addForm.open && addForm.term === '2026-2027 秋' && addForm.year === '2026' && addForm.half === '秋' &&
-  addForm.yearLabel === '2026-2027' && addForm.halfLabel === '秋季' && addForm.yearCount >= 7 &&
+  addForm.yearLabel === '2026-2027' && addForm.halfLabel === '秋季' && addForm.yearCount === 5 &&
   JSON.stringify(addForm.halfOpts) === JSON.stringify(['秋季', '春季']) &&
   addForm.required && addForm.ariaRequired === 'true' && addForm.hasErrorEl && addForm.noFreeText, JSON.stringify(addForm));
 
 // changing the two selects updates the stored term both ways
-await ev(`(() => { const y = document.querySelector('#termYear'); y.value = '2025'; y.dispatchEvent(new Event('change', { bubbles: true })); const h = document.querySelector('#termHalf'); h.value = '春'; h.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+await ev(`(() => { const y = document.querySelector('#termYear'); y.value = '2028'; y.dispatchEvent(new Event('change', { bubbles: true })); const h = document.querySelector('#termHalf'); h.value = '春'; h.dispatchEvent(new Event('change', { bubbles: true })); })()`);
 await wait(120);
 let sw = await ev(`({ term: document.querySelector('#termInput').value, quarter: document.querySelector('#termYear').selectedOptions[0].textContent + ' ' + document.querySelector('#termHalf').selectedOptions[0].textContent })`);
-check('Selecting 2025-2026 + 春季 shows 2025-2026 春季 and stores 2025-2026 春',
-  sw.term === '2025-2026 春' && sw.quarter === '2025-2026 春季', JSON.stringify(sw));
+check('Selecting 2028-2029 + 春季 shows 2028-2029 春季 and stores 2028-2029 春',
+  sw.term === '2028-2029 春' && sw.quarter === '2028-2029 春季', JSON.stringify(sw));
 await ev(`(() => { const y = document.querySelector('#termYear'); y.value = '2026'; y.dispatchEvent(new Event('change', { bubbles: true })); const h = document.querySelector('#termHalf'); h.value = '秋'; h.dispatchEvent(new Event('change', { bubbles: true })); })()`);
 await wait(100);
 

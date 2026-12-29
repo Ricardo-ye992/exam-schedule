@@ -3,7 +3,7 @@
 > 一个**单文件、本地优先**的考试时间表 / 考试安排：双击 HTML 就能用，数据只保存在你自己的浏览器里——没有账号、没有后端、没有广告、没有统计上报。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.5.3-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.6.0-informational)](CHANGELOG.md)
 [![No dependencies](https://img.shields.io/badge/runtime-zero%20dependencies-brightgreen)](THIRD-PARTY-NOTICES.md)
 
 中文 · [English summary ↓](#english-summary) · **在线体验**：<https://ricardo-ye992.github.io/exam-schedule/>（可「添加到主屏幕」离线使用）
@@ -53,6 +53,8 @@
 ## 快速开始
 
 **方式一（最快）**：下载仓库里的 [`index.html`](index.html)，双击用浏览器打开。
+
+> **下载版不会自动更新。** 单文件是快照：想获取新版请回到在线体验页 <https://ricardo-ye992.github.io/exam-schedule/>（自动检测新版，页面底部「版本历史记录」可查看每次更新）或 [Releases](https://github.com/Ricardo-ye992/exam-schedule/releases) 重新下载；你自己的考试数据保存在本机浏览器里，重新下载后照常可用（升级前建议先导出备份）。
 
 **方式二（本地服务）**：
 
@@ -184,8 +186,8 @@ npm run release       # 生成 release/ 下的单文件、zip 与 SHA256SUMS.txt
 
 | 产物 | 说明 |
 | --- | --- |
-| `release/exam-schedule-v1.5.3.html` | 与 `index.html` 相同的单文件，可直接下载使用 |
-| `release/exam-schedule-v1.5.3.zip` | 单文件 + manifest / sw.js / version.json / 图标 + README / LICENSE / CHANGELOG / 第三方声明 / 架构文档 |
+| `release/exam-schedule-v1.6.0.html` | 与 `index.html` 相同的单文件，可直接下载使用 |
+| `release/exam-schedule-v1.6.0.zip` | 单文件 + manifest / sw.js / version.json / 图标 + README / LICENSE / CHANGELOG / 第三方声明 / 架构文档 |
 | `release/SHA256SUMS.txt` | 上述两个文件的 SHA-256，可 `sha256sum -c SHA256SUMS.txt` 校验 |
 
 - 发布脚本会先校验 `index.html` 的 SPDX 头、`APP_VERSION` 与 `CHANGELOG.md` 版本一致，不一致直接失败；
@@ -204,6 +206,7 @@ npm run release       # 生成 release/ 下的单文件、zip 与 SHA256SUMS.txt
 - OCR 首次需要网络下载模型（约 5.6 MB），识别效果依赖图片清晰度
 - 单文件约 188 KB（未压缩）；图标为内联 SVG
 - 不抓取教务系统，不提供课程表 / 周课表功能
+- 下载的单文件（`file://`）不自动更新：没有 Service Worker / 在线检查，需自行重新下载新版；在线体验页（Pages）才有「发现新版本」提示与自动更新检查
 
 ## 许可证
 

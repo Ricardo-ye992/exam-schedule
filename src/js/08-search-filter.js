@@ -12,6 +12,27 @@
   const filterDone = $('#filterDone');
   const filterActive = $('#filterActive');
 
+  // Placeholder picked from the widest wording that actually fits the input. The full hint
+  // (「搜索课程名称、地点、备注或考试类型…」) is wider than the input at every width, and
+  // text-overflow does not apply to placeholders, so the wording steps down with the box
+  // instead of being clipped. Shortcut hints live in #searchHint (aria-describedby).
+  const SEARCH_PLACEHOLDERS = ['搜索课程、地点、备注或类型', '搜索课程、地点、备注', '搜索课程、地点', '搜索课程'];
+  const measureCtx = (function () { try { return document.createElement('canvas').getContext('2d'); } catch (err) { return null; } })();
+  function syncSearchPlaceholder() {
+    if (!measureCtx || typeof window.getComputedStyle !== 'function') { searchInput.placeholder = SEARCH_PLACEHOLDERS[0]; return; }
+    const cs = window.getComputedStyle(searchInput);
+    const avail = searchInput.clientWidth;
+    if (!avail) { searchInput.placeholder = SEARCH_PLACEHOLDERS[0]; return; }
+    measureCtx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+    let pick = SEARCH_PLACEHOLDERS[SEARCH_PLACEHOLDERS.length - 1];
+    for (let i = 0; i < SEARCH_PLACEHOLDERS.length; i++) {
+      if (measureCtx.measureText(SEARCH_PLACEHOLDERS[i]).width <= avail) { pick = SEARCH_PLACEHOLDERS[i]; break; }
+    }
+    searchInput.placeholder = pick;
+  }
+  syncSearchPlaceholder();
+  window.addEventListener('resize', syncSearchPlaceholder);
+
   function updateSearchClear() {
     searchClear.hidden = searchInput.value.length === 0;
   }

@@ -128,13 +128,13 @@ let formFields = await ev(`({
 })`);
 check('Add form prefills term as 学年 + 秋季/春季 selects (required) and exposes optional notes field',
   formFields.term === '2026-2027 秋' && formFields.year === '2026' && formFields.half === '秋' &&
-  formFields.yearOpts.includes('2026-2027') && formFields.yearOpts.includes('2025-2026') && JSON.stringify(formFields.halfOpts) === JSON.stringify(['秋季', '春季']) &&
+  formFields.yearOpts.includes('2026-2027') && formFields.yearOpts.includes('2030-2031') && !formFields.yearOpts.includes('2025-2026') && JSON.stringify(formFields.halfOpts) === JSON.stringify(['秋季', '春季']) &&
   formFields.notes === '' && formFields.maxNotes === '100' && formFields.required === true && formFields.ariaRequired === 'true' && formFields.halfRequired === true,
   JSON.stringify(formFields));
-await ev(`(() => { const y = document.querySelector('#termYear'); y.value = '2025'; y.dispatchEvent(new Event('change', { bubbles: true })); const h = document.querySelector('#termHalf'); h.value = '春'; h.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+await ev(`(() => { const y = document.querySelector('#termYear'); y.value = '2028'; y.dispatchEvent(new Event('change', { bubbles: true })); const h = document.querySelector('#termHalf'); h.value = '春'; h.dispatchEvent(new Event('change', { bubbles: true })); })()`);
 await wait(120);
 let composed = await ev(`({ hidden: document.querySelector('#termInput').value, year: document.querySelector('#termYear').value, half: document.querySelector('#termHalf').value })`);
-check('Choosing 2025-2026 + 春季 composes term 2025-2026 春', composed.hidden === '2025-2026 春' && composed.year === '2025' && composed.half === '春', JSON.stringify(composed));
+check('Choosing 2028-2029 + 春季 composes term 2028-2029 春', composed.hidden === '2028-2029 春' && composed.year === '2028' && composed.half === '春', JSON.stringify(composed));
 await ev(`(() => { const y = document.querySelector('#termYear'); y.value = '2026'; y.dispatchEvent(new Event('change', { bubbles: true })); const h = document.querySelector('#termHalf'); h.value = '秋'; h.dispatchEvent(new Event('change', { bubbles: true })); })()`);
 // a blank term value must block submission with an inline error (fill the rest so the term is the only invalid field)
 await fillForm({ course: '备注测试课程', date: '2027-01-12', start: '14:00', end: '16:00', location: '测试楼 301', type: '闭卷', notes: '开卷可带教材、计算器' });
@@ -412,6 +412,24 @@ async function requestAnimationFrameShot(name) {
   await wait(150);
   await shot(name);
 }
+
+// U4: the notes placeholder must fit its column at every sheet width (grid is 1fr / 1.2fr
+// from 520px; single column below). It used to be clipped at 520px and wider.
+let notesPhIssues = [];
+for (const w of [320, 390, 480, 520, 560, 700, 1440]) {
+  await setViewport(w, 900, w < 700);
+  await ev(`(() => { const b = document.querySelector('#openAddBtn'); if (b) b.click(); })()`);
+  await wait(300);
+  const r = await ev(`(() => {
+    const n = document.querySelector('#notesInput'); const cs = getComputedStyle(n);
+    const c = document.createElement('canvas').getContext('2d'); c.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+    return { need: Math.ceil(c.measureText(n.placeholder).width), avail: n.clientWidth, fs: parseFloat(cs.fontSize) };
+  })()`);
+  if (r.need > r.avail || r.fs < 16) notesPhIssues.push([w, r]);
+  await ev(`document.querySelector('#cancelAddBtn').click()`);
+  await wait(160);
+}
+check('备注占位在所有弹窗宽度不被截断（文本宽 ≤ 输入可用宽）', notesPhIssues.length === 0, JSON.stringify(notesPhIssues));
 
 check('No console / runtime errors', errors.length === 0, JSON.stringify(errors));
 const failed = results.filter(x => !x.pass);

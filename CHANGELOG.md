@@ -11,6 +11,41 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - (nothing yet)
 
+## [1.6.0] - 2026-12-30
+
+Fourth batch: placeholder clipping, the year-select range, and the UI polish list from the
+visual review (U2–U10) plus the single-file update note (V7).
+
+### Fixed
+
+- **U2 — search placeholder clipped at every width**: the hint was 367px wide against 108–342px
+  of text room. The placeholder now steps down with the box (four fields → three → two →
+  "搜索课程"), measured with a canvas; the full wording and the 「按 / 聚焦」「n 打开」 shortcuts
+  move to `aria-describedby="#searchHint"`. Font stays 16px (no iOS zoom).
+- **U3 — year select offered past years**: candidates now start at the current academic year
+  (2026-2027 … 2030-2031); a stored historical term (e.g. 2025-2026 春) stays selectable while
+  editing that exam, and stored exams no longer add their old years to the list.
+- **U4 — notes placeholder clipped** at ≥520px (208px text in a 168–196px column): the grid is
+  now `minmax(0,1fr) minmax(0,1.2fr)`.
+- **U5 — OCR import rows**: the note sits under its button (column layout), so both rows are
+  the same height at 390px (was 84px vs 62px).
+- **U6 — stats row**: the 「·」 separator uses `--label-2` (was 1.60:1 from `--separator`);
+  ≤480px the bar stays on one row from 360px up and at most two rows at 320px (was 65px).
+- **U7 — hover feedback** for the two term selects (the segmented control already had it).
+- **U8 — focus ring** on the search box is now the same `3px outline + 2px offset` as every
+  other control (was a 2px inset shadow).
+- **U9 — footer columns**: from 900px the three 日历与提醒 buttons stay on one row (they used to
+  wrap with the third one alone).
+- **U10 — icon sizes** normalised to 16/18 (13/14/15/17 folded into 16).
+- **V7 — single-file copies**: README (快速开始 + 已知限制) and the `file://` about line say the
+  downloaded file does not auto-update and point to the online page / Releases.
+
+### Changed
+
+- Tests: new assertions for placeholder fit (U2/U4), year range + historical edit (U3), stats
+  separator and narrow bar (U6). 22 suites, 477 checks (+9); 90 unit tests.
+- Docs: README feature table notes the year-select range; CONTRIBUTING unchanged.
+
 ## [1.5.3] - 2026-12-29
 
 ### Fixed
@@ -273,7 +308,8 @@ First public release. Single-file, local-first exam timetable.
 - **Tests**: 18 browser suites (400+ assertions) driven over the Chrome
   DevTools Protocol plus a zero-dependency static lint.
 
-[Unreleased]: https://github.com/Ricardo-ye992/exam-schedule/compare/v1.5.3...HEAD
+[Unreleased]: https://github.com/Ricardo-ye992/exam-schedule/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.6.0
 [1.5.3]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.5.3
 [1.5.2]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.5.2
 [1.5.1]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.5.1
