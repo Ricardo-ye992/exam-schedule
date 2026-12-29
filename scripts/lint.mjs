@@ -94,13 +94,22 @@ else {
     if (vj.app !== 'exam-schedule') fail('version.json app field is not exam-schedule');
     if (vj.version !== pkg.version) fail(`version.json version (${vj.version}) != package.json (${pkg.version}) — run: npm run version`);
     if (!Array.isArray(vj.releases) || !vj.releases.length) fail('version.json has no releases');
-    // V8: every release must carry a user-facing Chinese announcement (no raw CHANGELOG notes,
-    // no internal item codes / jargon / file names).
+    // V8: every release carries user-facing entries in the 版本历史记录 style
+    // 「新增／改进／修正：功能／界面 - 描述」, ordered 新增 → 改进 → 修正, with no internal
+    // item codes / jargon / file names and no raw CHANGELOG notes.
     const BAD = [/\b[ULMV]\d+\b/, /\b(?:CHANGELOG|README|version\.json|localStorage|axe|OCR|PWA|src\/|scripts\/|tests\/)/i, /[\w-]+\.(?:js|mjs|json|css|html|md)\b/];
+    const ENTRY = /^(新增|改进|修正)[：:]\s*(功能|界面)\s*[-–—]\s*\S/;
+    const ORDER = { 新增: 0, 改进: 1, 修正: 2 };
     for (const r of (vj.releases || [])) {
-      if (typeof r.announcement !== 'string' || r.announcement.trim().length < 30) fail(`version.json release ${r.version} has no user-facing announcement`);
-      else for (const re of BAD) { const hit = r.announcement.match(re); if (hit) fail(`version.json announcement ${r.version} contains internal detail "${hit[0]}"`); }
+      if (!Array.isArray(r.entries) || !r.entries.length) { fail(`version.json release ${r.version} has no entries`); continue; }
+      let prev = -1;
+      for (const e of r.entries) {
+        if (!ENTRY.test(e)) fail(`version.json entry ${r.version} is not 「新增／改进／修正：功能／界面 - 描述」: ${String(e).slice(0, 30)}`);
+        else { const o = ORDER[e.slice(0, 2)]; if (o < prev) fail(`version.json entries ${r.version} are not ordered 新增 → 改进 → 修正`); prev = o; }
+        for (const re of BAD) { const hit = e.match(re); if (hit) fail(`version.json entry ${r.version} contains internal detail "${hit[0]}"`); }
+      }
       if (r.notes) fail(`version.json release ${r.version} still carries raw CHANGELOG notes`);
+      if (r.announcement) fail(`version.json release ${r.version} still uses the old free-text announcement field`);
     }
     // and it must match docs/announcements.json (source of truth for the wording)
     if (fs.existsSync(path.join(ROOT, 'docs', 'announcements.json'))) {

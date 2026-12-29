@@ -4,8 +4,9 @@
 // The page fetches it on http(s) to tell a user that a newer build exists, and shows the
 // user-facing release announcement of each version inside the 「更新日志」 dialog.
 //
-// `announcement` is a short, plain-Chinese summary written for students (2–4 sentences): what
-// changed and why it matters. It comes from docs/announcements.json — NEVER from the
+// `entries` is the user-facing release history in the reference style (「版本历史记录」):
+//   「新增：功能 - 描述」「改进：界面 - 描述」「修正：功能 - 描述」
+// grouped 新增 → 改进 → 修正. It comes from docs/announcements.json — NEVER from the
 // developer-facing CHANGELOG bullets (no internal codes like U1/L1/V1/M1, no jargon).
 //
 //   node scripts/make-version.mjs          write version.json
@@ -49,21 +50,30 @@ const FORBIDDEN = [
   // only phrases that talk ABOUT the writing are blocked.
   /面向普通用户|这几句话|用几句话|讲清这次|更新说明现在|更新说明改|本次更新说明|公告的写法|写作规范|不再逐条/
 ];
+const ENTRY_RE = /^(新增|改进|修正)[：:]\s*(功能|界面)\s*[-–—]\s*\S/;
+const ORDER = { 新增: 0, 改进: 1, 修正: 2 };
 const problems = [];
 const releases = [];
 for (const { version, date } of dates.slice(0, 5)) {
-  const raw = typeof announcements[version] === 'string' ? announcements[version].trim() : '';
-  if (!raw) problems.push(`docs/announcements.json has no announcement for ${version}`);
-  const text = raw.replace(/\s+/g, ' ');
-  if (text) {
-    if (text.length < 30) problems.push(`announcement for ${version} is too short (${text.length} chars)`);
-    if (text.length > 260) problems.push(`announcement for ${version} is too long (${text.length} chars)`);
+  const raw = announcements[version];
+  const list = Array.isArray(raw) ? raw.map((x) => String(x || '').trim()).filter(Boolean)
+    : (typeof raw === 'string' ? raw.split('\n').map((x) => x.trim()).filter(Boolean) : []);
+  if (!list.length) problems.push(`docs/announcements.json has no entries for ${version}`);
+  let prevOrder = -1;
+  for (const entry of list) {
+    if (!ENTRY_RE.test(entry)) problems.push(`entry for ${version} must start with 「新增／改进／修正：功能／界面 - 描述」: ${entry.slice(0, 40)}`);
+    else {
+      const ord = ORDER[entry.slice(0, 2)];
+      if (ord < prevOrder) problems.push(`entries for ${version} must be ordered 新增 → 改进 → 修正: ${entry.slice(0, 30)}`);
+      prevOrder = ord;
+    }
+    if (entry.length > 90) problems.push(`entry for ${version} is too long (${entry.length} chars): ${entry.slice(0, 30)}…`);
     for (const re of FORBIDDEN) {
-      const hit = text.match(re);
-      if (hit) problems.push(`announcement for ${version} mentions internal detail "${hit[0]}" — write it for users`);
+      const hit = entry.match(re);
+      if (hit) problems.push(`entry for ${version} mentions internal detail "${hit[0]}" — write it for users`);
     }
   }
-  releases.push({ version, date, announcement: text });
+  releases.push({ version, date, entries: list });
 }
 function cmp(a, b) {
   const pa = a.split('.').map(Number), pb = b.split('.').map(Number);
@@ -95,4 +105,4 @@ if (check) {
   process.exit(0);
 }
 fs.writeFileSync(outFile, text);
-console.log('wrote version.json — ' + payload.version + ', ' + payload.releases.length + ' releases (announcements from docs/announcements.json)');
+console.log('wrote version.json — ' + payload.version + ', ' + payload.releases.length + ' releases (entries from docs/announcements.json)');

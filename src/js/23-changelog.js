@@ -51,9 +51,34 @@
     });
   }
 
-  // Each release shows its user-facing announcement: a short plain-Chinese summary written for
-  // students (docs/announcements.json → version.json), NOT the developer CHANGELOG bullets.
-  // The full CHANGELOG stays a secondary link at the bottom.
+  // 「版本历史记录」dialog — one section per release: version number on the left, relative
+  // time on the right (「2 周前」 style), then entries in the form
+  //   新增／改进／修正：功能／界面 - 描述
+  // grouped in that order (新增 → 改进 → 修正). The wording comes from docs/announcements.json
+  // (→ version.json releases[].entries), written for users — never the developer CHANGELOG.
+  const ENTRY_GROUPS = ['新增', '改进', '修正'];
+  // 2–4 sentence-equivalent clauses are fine in one entry; keep the list compact on small screens.
+
+  function relativeTime(dateStr) {
+    if (!dateStr) return '';
+    const then = parseLocal(dateStr + 'T00:00').getTime();
+    if (!isFinite(then)) return '';
+    const days = Math.floor((Date.now() - then) / 86400000);
+    if (days <= 0) return '今天';
+    if (days === 1) return '昨天';
+    if (days < 7) return days + ' 天前';
+    if (days < 30) return Math.floor(days / 7) + ' 周前';
+    if (days < 365) return Math.floor(days / 30) + ' 个月前';
+    return Math.floor(days / 365) + ' 年前';
+  }
+
+  function entryTone(entry) {
+    // '新增：功能 - …' → { group: '新增', scope: '功能', text: '…' }
+    const m = String(entry || '').match(/^\s*(新增|改进|修正)\s*[：:]\s*(功能|界面)\s*[-–—]\s*(.+)$/);
+    if (!m) return null;
+    return { group: m[1], scope: m[2], text: m[3].trim() };
+  }
+
   function renderChangelog() {
     if (!changelogBody) return;
     const info = versionInfo;
@@ -65,13 +90,23 @@
     const html = releases.map(function (r) {
       const isCurrent = r.version === APP_VERSION;
       const badge = isCurrent ? '<span class="changelog-badge">当前版本</span>' : '';
-      const text = r.announcement || '';
-      const body = text
-        ? '<p class="changelog-announcement">' + esc(text) + '</p>'
-        : '<p class="changelog-empty">这一版没有单独写更新说明。</p>';
+      const raw = Array.isArray(r.entries) ? r.entries : [];
+      const parsed = raw.map(entryTone).filter(Boolean);
+      const groups = ENTRY_GROUPS.map(function (g) {
+        const items = parsed.filter(function (p) { return p.group === g; });
+        if (!items.length) return '';
+        // Flat entries like the reference: 新增 entries first, then 改进, then 修正; each line
+        // carries its own prefix (「新增：功能 - 」) and a group starts with a little more air.
+        return '<div class="cl-group">' +
+          items.map(function (it) {
+            return '<p class="cl-entry"><span class="cl-entry-head">' + esc(it.group) + '：' + esc(it.scope) + ' - </span>' + esc(it.text) + '</p>';
+          }).join('') +
+        '</div>';
+      }).join('');
+      const body = groups || '<p class="changelog-empty">这一版没有单独写更新说明。</p>';
       return '<section class="changelog-release">' +
-        '<h3 class="changelog-release-head"><span class="changelog-version">v' + esc(r.version) + '</span>' +
-        '<span class="changelog-date">' + esc(r.date || '') + '</span>' + badge + '</h3>' +
+        '<h3 class="cl-head"><span class="cl-ver">' + esc(r.version) + '</span>' + badge +
+        '<span class="cl-time">' + esc(relativeTime(r.date)) + '</span></h3>' +
         body +
       '</section>';
     }).join('');

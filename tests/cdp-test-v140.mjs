@@ -116,25 +116,39 @@ try {
   await ev(`document.querySelector('#confirmDiscardBtn').click()`);
   await wait(400);
 
-  // ---- V5: the 更新日志 dialog shows the current release ----
+  // ---- V5: the 版本历史记录 dialog shows the current release ----
   await ev(`document.querySelector('#versionBtn').click()`);
   await wait(450);
   s = await ev(`({ open: document.querySelector('#changelogDialog').open, title: document.querySelector('#changelogTitle').textContent, releases: document.querySelectorAll('#changelogBody .changelog-release').length, current: document.querySelector('#changelogBody .changelog-badge') ? document.querySelector('#changelogBody .changelog-badge').textContent : '', text: document.querySelector('#changelogBody').textContent })`);
-  check('V5: clicking the version opens the 更新日志 dialog with releases from version.json',
-    s.open && s.title === '更新日志' && s.releases >= 2 && s.text.length > 10, JSON.stringify({ open: s.open, releases: s.releases }));
-  // V8: the dialog shows user-facing Chinese announcements, not CHANGELOG bullets / internal codes.
-  s = await ev(`({ paras: document.querySelectorAll('#changelogBody .changelog-announcement').length, first: (document.querySelector('#changelogBody .changelog-announcement') || {}).textContent || '', hasNotes: !!document.querySelector('#changelogBody .changelog-notes') })`);
-  check('V8: every release shows a Chinese announcement paragraph (no raw CHANGELOG notes list)',
-    s.paras >= 2 && s.first.length >= 30 && /[\u4e00-\u9fff]/.test(s.first) && !s.hasNotes, JSON.stringify({ paras: s.paras, len: s.first.length, hasNotes: s.hasNotes }));
-  // Check the announcement paragraphs only — the footer link to CHANGELOG.md is deliberately there.
-  const annText = await ev(`[...document.querySelectorAll('#changelogBody .changelog-announcement')].map(p => p.textContent).join('\\n')`);
+  check('V5: clicking the version opens the 版本历史记录 dialog with releases from version.json',
+    s.open && s.title === '版本历史记录' && s.releases >= 2 && s.text.length > 10, JSON.stringify({ open: s.open, title: s.title, releases: s.releases }));
+  // Style reference: version on the left, relative time on the right, entries
+  // 「新增／改进／修正：功能／界面 - 描述」 ordered 新增 → 改进 → 修正.
+  s = await ev(`(() => {
+    const first = document.querySelector('#changelogBody .changelog-release');
+    const entries = [...first.querySelectorAll('.cl-entry')].map(e => e.textContent);
+    const head = first.querySelector('.cl-head');
+    const ver = head.querySelector('.cl-ver').textContent;
+    const time = head.querySelector('.cl-time').textContent;
+    const order = entries.map(e => ({ 新增: 0, 改进: 1, 修正: 2 }[e.slice(0, 2)]));
+    const ok = entries.every(e => /^(新增|改进|修正)：\\s*(功能|界面)\\s*-\\s*\\S/.test(e));
+    const sorted = order.every((o, i) => i === 0 || o >= order[i - 1]);
+    const timeRight = Math.round(head.querySelector('.cl-time').getBoundingClientRect().right) >= Math.round(head.getBoundingClientRect().right) - 2;
+    return { ver, time, n: entries.length, ok, sorted, timeRight, first: entries[0] || '' };
+  })()`);
+  check('版本历史记录: first section has 版本号 + 右侧相对时间 and entries in 新增/改进/修正：功能/界面 - 描述 order',
+    s.ver === appVersion && /今天|昨天|\d+ (天|周|个?月|年)前/.test(s.time) && s.n >= 2 && s.ok && s.sorted && s.timeRight,
+    JSON.stringify({ ver: s.ver, time: s.time, n: s.n, ok: s.ok, sorted: s.sorted, timeRight: s.timeRight }));
+  // Check the entry texts only — the footer link to CHANGELOG.md is deliberately there.
+  const annText = await ev(`[...document.querySelectorAll('#changelogBody .cl-entry')].map(p => p.textContent).join('\\n')`);
   const internal = /\b[ULMV]\d+\b/.test(annText) || /\b(src|scripts|tests)\//.test(annText) || /\b(localStorage|axe-core|PWA|version\.json|README)\b/.test(annText) || /\.(js|mjs|json|css|md)\b/.test(annText);
-  check('V8: the announcement text contains no internal item codes or developer jargon',
-    !internal && annText.length > 100 && /[\u4e00-\u9fff]/.test(annText), JSON.stringify({ internal, len: annText.length }));
+  const noOldNotes = await ev(`!document.querySelector('#changelogBody .changelog-notes') && !document.querySelector('#changelogBody .changelog-announcement')`);
+  check('版本历史记录: entry texts contain no internal item codes / developer jargon and no raw CHANGELOG notes',
+    !internal && annText.length > 100 && /[\u4e00-\u9fff]/.test(annText) && noOldNotes, JSON.stringify({ internal, len: annText.length, noOldNotes }));
   await ev(`document.querySelector('#closeChangelogBtn').click()`);
   await wait(200);
   s = await ev(`({ open: document.querySelector('#changelogDialog').open, cls: document.documentElement.classList.contains('dialog-open') })`);
-  check('V5: closing 更新日志 releases the scroll lock', !s.open && !s.cls, JSON.stringify(s));
+  check('V5: closing 版本历史记录 releases the scroll lock', !s.open && !s.cls, JSON.stringify(s));
 
   // ---- V4: a plain reload after a release lands on the new HTML (network-first) ----
   appVersion = '99.0.0-test';

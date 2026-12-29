@@ -62,13 +62,13 @@ s = await ev(`({ stored: JSON.parse(localStorage.getItem('final-exam-schedule-v2
 check('V6: read-only mode never overwrites the newer data (status edit does not persist)',
   s.stored.status === 'pending' && s.schema === '99', JSON.stringify(s));
 
-// ---------- V8: 更新日志 dialog shows Chinese announcements even on file:// (falls back gracefully) ----------
+// ---------- V8: 版本历史记录 dialog shows entries even on file:// (falls back gracefully) ----------
 await ev(`localStorage.clear(); location.reload();`);
 await wait(600);
 await ev(`document.querySelector('#versionBtn').click()`);
 await wait(400);
 s = await ev(`({ open: document.querySelector('#changelogDialog').open, body: document.querySelector('#changelogBody').textContent, empty: !!document.querySelector('.changelog-empty') })`);
-check('V8: on file:// the 更新日志 dialog still opens and explains there is nothing to show (no fetch available)',
+check('V8: on file:// the 版本历史记录 dialog still opens and explains there is nothing to show (no fetch available)',
   s.open && (s.empty || s.body.length > 0), JSON.stringify({ open: s.open, empty: s.empty }));
 await ev(`document.querySelector('#closeChangelogBtn').click()`);
 await wait(200);
