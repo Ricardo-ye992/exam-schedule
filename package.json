@@ -1,6 +1,6 @@
 {
   "name": "exam-schedule",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "A local-first, single-file exam timetable for students — search, filters, calendar timeline, reminders, .ics export and on-device OCR. No build step, no backend, no accounts.",
   "private": true,
   "type": "module",

@@ -1813,10 +1813,13 @@ dialog::backdrop {
 }
 .update-dot[hidden] { display: none; }
 .changelog-dialog .sheet { max-width: 560px; }
-/* 版本历史记录 (reference style): big bold title, version + relative time row, flat entries
-   新增：功能／界面 - … grouped 新增 → 改进 → 修正 with a bit of air between groups. */
-.changelog-dialog .sheet-title { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.01em; }
-.changelog-dialog .sheet-body { padding: 18px 20px 22px; }
+/* 版本历史记录 — hierarchy: title (Large Title) → version + full date → grouped entries.
+   Base layout pass per Apple HIG: title 34px bold, version 17px semibold, date 13px secondary,
+   entries 15px regular at 1.6 line-height, a hairline between releases so each version reads as
+   its own group; nothing in the wording changes. */
+.changelog-dialog .sheet-title { font-size: 2.125rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+.changelog-dialog .sheet-head { min-height: 72px; }
+.changelog-dialog .sheet-body { padding: 20px 20px 24px; }
 /* 版本历史记录 (旧类名的兼容保留，避免其它地方引用时报错) */
 .feed-dialog .sheet { max-width: 520px; }
 .feed-lead { margin: 0 0 12px; color: var(--label); font-size: 0.875rem; line-height: 1.65; }
@@ -1847,36 +1850,41 @@ dialog::backdrop {
 }
 .sheet-head-spacer { justify-self: end; width: 60px; }
 .changelog-body { margin: 0; padding: 0; }
-.changelog-release { margin: 0 0 22px; }
-.changelog-release:last-child { margin-bottom: 0; }
+.changelog-release { margin: 0 0 20px; padding: 0 0 20px; border-bottom: 0.5px solid var(--separator); }
+.changelog-release:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
 .cl-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 10px;
-  margin: 0 0 12px;
+  gap: 8px;
+  margin: 0 0 10px;
 }
-.cl-ver { color: var(--label); font-size: 1.125rem; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
-.cl-time { margin-left: auto; color: var(--label-2); font-size: 0.8125rem; line-height: 1.3; }
-.cl-group + .cl-group { margin-top: 16px; }
+.cl-ver { color: var(--label); font-size: 1.0625rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.cl-time { margin-left: auto; color: var(--label-2); font-size: 0.8125rem; line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cl-group + .cl-group { margin-top: 14px; }
 .cl-entry {
   margin: 0;
   color: var(--label);
   font-size: 0.9375rem;
-  line-height: 1.8;
+  line-height: 1.55;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
 }
-/* same-group entries sit tight (reference: lines wrap with no extra gap); groups take the air */
-.cl-entry-head { color: var(--label); }
+.cl-entry + .cl-entry { margin-top: 6px; }
+/* Prefix (新增：功能 - ) is the tag, the description is the content: weight marks the tag, the
+   description keeps the primary label color so every word stays at full contrast. */
+.cl-entry-head { color: var(--label); font-weight: 600; }
 .changelog-badge {
-  padding: 1px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
   background: var(--accent-tint);
   color: var(--accent-text);
   font-size: 0.6875rem;
   font-weight: 600;
+  line-height: 1.3;
 }
-.changelog-empty { color: var(--label-2); font-size: 0.875rem; }
-.changelog-more { margin: 12px 0 0; font-size: 0.75rem; color: var(--label-2); }
+.changelog-empty { color: var(--label-2); font-size: 0.875rem; line-height: 1.6; }
+.changelog-more { margin: 16px 0 0; padding-top: 12px; border-top: 0.5px solid var(--separator); font-size: 0.75rem; line-height: 1.5; color: var(--label-2); }
 .remind-toggle[aria-pressed="true"] { background: var(--accent-fill); color: #ffffff; }
 .remind-toggle[aria-pressed="true"]:hover { background: var(--accent-hover); }
 .remind-tiers {
@@ -2619,7 +2627,7 @@ dialog::backdrop {
   'use strict';
 
   /* ---------------- Constants & initial exam data ---------------- */
-  const APP_VERSION = '1.5.1';
+  const APP_VERSION = '1.5.2';
   const STORAGE_KEY = 'final-exam-schedule-v2';
   // Schema version of the stored exam list. Absent means "v1 era" (the key was written without a
   // marker); a value greater than this build understands switches the page to read-only so a
@@ -6029,25 +6037,19 @@ dialog::backdrop {
     });
   }
 
-  // 「版本历史记录」dialog — one section per release: version number on the left, relative
-  // time on the right (「2 周前」 style), then entries in the form
+  // 「版本历史记录」dialog — one section per release: version number on the left, the full
+  // release date on the right in year-month-day order (「2025年3月8日」, formatDate), then entries
+  // in the form
   //   新增／改进／修正：功能／界面 - 描述
   // grouped in that order (新增 → 改进 → 修正). The wording comes from docs/announcements.json
   // (→ version.json releases[].entries), written for users — never the developer CHANGELOG.
   const ENTRY_GROUPS = ['新增', '改进', '修正'];
-  // 2–4 sentence-equivalent clauses are fine in one entry; keep the list compact on small screens.
 
-  function relativeTime(dateStr) {
-    if (!dateStr) return '';
-    const then = parseLocal(dateStr + 'T00:00').getTime();
-    if (!isFinite(then)) return '';
-    const days = Math.floor((Date.now() - then) / 86400000);
-    if (days <= 0) return '今天';
-    if (days === 1) return '昨天';
-    if (days < 7) return days + ' 天前';
-    if (days < 30) return Math.floor(days / 7) + ' 周前';
-    if (days < 365) return Math.floor(days / 30) + ' 个月前';
-    return Math.floor(days / 365) + ' 年前';
+  // Full date in year-month-day order, e.g. 2025-03-08 → 「2025年3月8日」. Unlike the old
+  // relative label (今天／昨天／N 周前) this stays unambiguous no matter when the dialog is opened.
+  function releaseDate(dateStr) {
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return '';
+    return formatDate(dateStr);
   }
 
   function entryTone(entry) {
@@ -6084,7 +6086,7 @@ dialog::backdrop {
       const body = groups || '<p class="changelog-empty">这一版没有单独写更新说明。</p>';
       return '<section class="changelog-release">' +
         '<h3 class="cl-head"><span class="cl-ver">' + esc(r.version) + '</span>' + badge +
-        '<span class="cl-time">' + esc(relativeTime(r.date)) + '</span></h3>' +
+        '<span class="cl-time">' + esc(releaseDate(r.date)) + '</span></h3>' +
         body +
       '</section>';
     }).join('');

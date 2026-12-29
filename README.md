@@ -3,7 +3,7 @@
 > 一个**单文件、本地优先**的考试时间表：双击 HTML 就能用，数据只保存在你自己的浏览器里——没有账号、没有后端、没有广告、没有统计上报。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.5.1-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.5.2-informational)](CHANGELOG.md)
 [![No dependencies](https://img.shields.io/badge/runtime-zero%20dependencies-brightgreen)](THIRD-PARTY-NOTICES.md)
 
 中文 · [English summary ↓](#english-summary) · **在线体验**：<https://ricardo-ye992.github.io/exam-schedule/>（可「添加到主屏幕」离线使用）
@@ -35,7 +35,7 @@
 | 数据 | JSON 备份导出/导入（合并或覆盖）；删除后 5 秒内可撤销；打印 / 存为 PDF（黑白高对比版式） |
 | 外观 | 浅色 / 深色 / 跟随系统；响应式，适配 320px 到宽屏 |
 | 安装 | 作为 **PWA** 添加到手机主屏幕，独立窗口打开；Service Worker 缓存应用外壳，断网也能打开（`file://` 双击使用不受影响，也不会加载该能力）。**升级**：已安装的 PWA 在刷新或回到页面时会发现新版本，弹出「发现新版本，刷新后生效」点击刷新即可；数据保存在本机浏览器，不随升级丢失 |
-| 版本历史记录 | 页脚版本号可点开**版本历史记录**（按版本列出 新增／改进／修正：功能／界面 - 描述）；`version.json` 比当前版本新时版本号旁出现红点并提示刷新；正在编辑或识别时不会打断，结束后再提示 |
+| 版本历史记录 | 页脚版本号可点开**版本历史记录**（按版本列出 新增／改进／修正：功能／界面 - 描述，右侧显示「2026年12月29日」式完整日期）；`version.json` 比当前版本新时版本号旁出现红点并提示刷新；正在编辑或识别时不会打断，结束后再提示 |
 | 日历订阅 | 页脚「日历订阅」可查看订阅地址：在仓库里把 `feed/exams.json` 的 `enabled` 设为 `true` 后发布，手机/电脑日历可用该地址自动刷新考试安排；**默认关闭**（关闭时发布的日历不含任何考试），且订阅地址是公开的，请只填写可公开的内容 |
 
 ### 截图
@@ -178,8 +178,8 @@ npm run release       # 生成 release/ 下的单文件、zip 与 SHA256SUMS.txt
 
 | 产物 | 说明 |
 | --- | --- |
-| `release/exam-schedule-v1.5.1.html` | 与 `index.html` 相同的单文件，可直接下载使用 |
-| `release/exam-schedule-v1.5.1.zip` | 单文件 + manifest / sw.js / version.json / 图标 + README / LICENSE / CHANGELOG / 第三方声明 / 架构文档 |
+| `release/exam-schedule-v1.5.2.html` | 与 `index.html` 相同的单文件，可直接下载使用 |
+| `release/exam-schedule-v1.5.2.zip` | 单文件 + manifest / sw.js / version.json / 图标 + README / LICENSE / CHANGELOG / 第三方声明 / 架构文档 |
 | `release/SHA256SUMS.txt` | 上述两个文件的 SHA-256，可 `sha256sum -c SHA256SUMS.txt` 校验 |
 
 - 发布脚本会先校验 `index.html` 的 SPDX 头、`APP_VERSION` 与 `CHANGELOG.md` 版本一致，不一致直接失败；

@@ -122,7 +122,7 @@ try {
   s = await ev(`({ open: document.querySelector('#changelogDialog').open, title: document.querySelector('#changelogTitle').textContent, releases: document.querySelectorAll('#changelogBody .changelog-release').length, current: document.querySelector('#changelogBody .changelog-badge') ? document.querySelector('#changelogBody .changelog-badge').textContent : '', text: document.querySelector('#changelogBody').textContent })`);
   check('V5: clicking the version opens the 版本历史记录 dialog with releases from version.json',
     s.open && s.title === '版本历史记录' && s.releases >= 2 && s.text.length > 10, JSON.stringify({ open: s.open, title: s.title, releases: s.releases }));
-  // Style reference: version on the left, relative time on the right, entries
+  // Style reference: version on the left, full 年月日 date on the right, entries
   // 「新增／改进／修正：功能／界面 - 描述」 ordered 新增 → 改进 → 修正.
   s = await ev(`(() => {
     const first = document.querySelector('#changelogBody .changelog-release');
@@ -136,8 +136,9 @@ try {
     const timeRight = Math.round(head.querySelector('.cl-time').getBoundingClientRect().right) >= Math.round(head.getBoundingClientRect().right) - 2;
     return { ver, time, n: entries.length, ok, sorted, timeRight, first: entries[0] || '' };
   })()`);
-  check('版本历史记录: first section has 版本号 + 右侧相对时间 and entries in 新增/改进/修正：功能/界面 - 描述 order',
-    s.ver === appVersion && /今天|昨天|\d+ (天|周|个?月|年)前/.test(s.time) && s.n >= 2 && s.ok && s.sorted && s.timeRight,
+  // The release date is the full 年-月-日 form (e.g. 2026年12月29日), never a relative label.
+  check('版本历史记录: first section has 版本号 + right-aligned 年月日 date and entries in 新增/改进/修正：功能/界面 - 描述 order',
+    s.ver === appVersion && /^\d{4}年\d{1,2}月\d{1,2}日$/.test(s.time) && s.n >= 2 && s.ok && s.sorted && s.timeRight,
     JSON.stringify({ ver: s.ver, time: s.time, n: s.n, ok: s.ok, sorted: s.sorted, timeRight: s.timeRight }));
   // Check the entry texts only — the footer link to CHANGELOG.md is deliberately there.
   const annText = await ev(`[...document.querySelectorAll('#changelogBody .cl-entry')].map(p => p.textContent).join('\\n')`);

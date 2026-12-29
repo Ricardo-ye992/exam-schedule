@@ -11,6 +11,21 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - (nothing yet)
 
+## [1.5.2] - 2026-12-29
+
+Release date format + a basic typography pass on the 「版本历史记录」 dialog (apple-design).
+
+### Changed
+
+- The release date on the right of each version is now a full date in year-month-day order
+  (「2026年12月29日」, via `formatDate`), replacing the relative label (今天／昨天／N 周前 …);
+  `releaseDate()` replaces `relativeTime()`. The wording of announcements is unchanged.
+- 「版本历史记录」 dialog layout (only this dialog): title enlarged to 34px bold (Large Title),
+  a hairline separator between releases, entry prefix 「新增：功能 - 」 semibold for hierarchy,
+  15px/1.55 entry text, tighter group spacing, date aligned right with `tabular-nums`.
+- `cdp-test-v140` asserts the 年月日 date; CONTRIBUTING / ARCHITECTURE updated; 1.5.2 entries
+  added to `docs/announcements.json`.
+
 ## [1.5.1] - 2026-12-29
 
 Release-history presentation: the in-app dialog now follows the reference style (「版本历史记录」).
@@ -250,7 +265,8 @@ First public release. Single-file, local-first exam timetable.
 - **Tests**: 18 browser suites (400+ assertions) driven over the Chrome
   DevTools Protocol plus a zero-dependency static lint.
 
-[Unreleased]: https://github.com/Ricardo-ye992/exam-schedule/compare/v1.5.1...HEAD
+[Unreleased]: https://github.com/Ricardo-ye992/exam-schedule/compare/v1.5.2...HEAD
+[1.5.2]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.5.2
 [1.5.1]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.5.1
 [1.5.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.5.0
 [1.4.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.4.0

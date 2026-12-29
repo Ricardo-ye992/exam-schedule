@@ -167,7 +167,7 @@ the filter panel is open.
   the update would never be noticed.
 - `version.json` (app/version/releases from CHANGELOG) is **network-only** in the SW; when its
   version is newer than `APP_VERSION` the footer version chip gets a dot and the same
-  「发现新版本」 toast is offered. The version chip opens the 「版本历史记录」 dialog (#changelogDialog), which renders releases[].entries in the 「新增／改进／修正：功能／界面 - 描述」 style with a relative time (今天 / 昨天 / N 周前 …).
+  「发现新版本」 toast is offered. The version chip opens the 「版本历史记录」 dialog (#changelogDialog), which renders releases[].entries in the 「新增／改进／修正：功能／界面 - 描述」 style with the full release date in year-month-day order (e.g. 「2025年3月8日」).
 - V3: `userBusy()` (an open `<dialog>` or a running OCR) suppresses the toast/reload; the offer
   is queued (`pendingUpdateOffer`) and flushed on dialog `close` / OCR end. A reload requested
   mid-edit keeps the draft and asks the user to finish first.

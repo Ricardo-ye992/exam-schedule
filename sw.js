@@ -13,7 +13,7 @@
  * A new worker waits (no unconditional skipWaiting) until the page tells it to take
  * over — the page shows a 「发现新版本，刷新后生效」 toast with a 刷新 button.
  */
-const BUILD_VERSION = '1.5.1';
+const BUILD_VERSION = '1.5.2';
 const CACHE_VERSION = 'exam-schedule-' + BUILD_VERSION;
 const SHELL = [
   './',

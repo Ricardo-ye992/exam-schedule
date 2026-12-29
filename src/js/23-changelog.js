@@ -51,25 +51,19 @@
     });
   }
 
-  // 「版本历史记录」dialog — one section per release: version number on the left, relative
-  // time on the right (「2 周前」 style), then entries in the form
+  // 「版本历史记录」dialog — one section per release: version number on the left, the full
+  // release date on the right in year-month-day order (「2025年3月8日」, formatDate), then entries
+  // in the form
   //   新增／改进／修正：功能／界面 - 描述
   // grouped in that order (新增 → 改进 → 修正). The wording comes from docs/announcements.json
   // (→ version.json releases[].entries), written for users — never the developer CHANGELOG.
   const ENTRY_GROUPS = ['新增', '改进', '修正'];
-  // 2–4 sentence-equivalent clauses are fine in one entry; keep the list compact on small screens.
 
-  function relativeTime(dateStr) {
-    if (!dateStr) return '';
-    const then = parseLocal(dateStr + 'T00:00').getTime();
-    if (!isFinite(then)) return '';
-    const days = Math.floor((Date.now() - then) / 86400000);
-    if (days <= 0) return '今天';
-    if (days === 1) return '昨天';
-    if (days < 7) return days + ' 天前';
-    if (days < 30) return Math.floor(days / 7) + ' 周前';
-    if (days < 365) return Math.floor(days / 30) + ' 个月前';
-    return Math.floor(days / 365) + ' 年前';
+  // Full date in year-month-day order, e.g. 2025-03-08 → 「2025年3月8日」. Unlike the old
+  // relative label (今天／昨天／N 周前) this stays unambiguous no matter when the dialog is opened.
+  function releaseDate(dateStr) {
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return '';
+    return formatDate(dateStr);
   }
 
   function entryTone(entry) {
@@ -106,7 +100,7 @@
       const body = groups || '<p class="changelog-empty">这一版没有单独写更新说明。</p>';
       return '<section class="changelog-release">' +
         '<h3 class="cl-head"><span class="cl-ver">' + esc(r.version) + '</span>' + badge +
-        '<span class="cl-time">' + esc(relativeTime(r.date)) + '</span></h3>' +
+        '<span class="cl-time">' + esc(releaseDate(r.date)) + '</span></h3>' +
         body +
       '</section>';
     }).join('');
