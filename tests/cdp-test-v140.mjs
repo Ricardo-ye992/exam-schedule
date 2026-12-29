@@ -122,6 +122,12 @@ try {
   s = await ev(`({ open: document.querySelector('#changelogDialog').open, title: document.querySelector('#changelogTitle').textContent, releases: document.querySelectorAll('#changelogBody .changelog-release').length, current: document.querySelector('#changelogBody .changelog-badge') ? document.querySelector('#changelogBody .changelog-badge').textContent : '', text: document.querySelector('#changelogBody').textContent })`);
   check('V5: clicking the version opens the 版本历史记录 dialog with releases from version.json',
     s.open && s.title === '版本历史记录' && s.releases >= 2 && s.text.length > 10, JSON.stringify({ open: s.open, title: s.title, releases: s.releases }));
+  // Every historical version must be reachable — the dialog used to stop at the latest 5.
+  const versionsShown = await ev(`[...document.querySelectorAll('#changelogBody .cl-ver')].map(e => e.textContent)`);
+  const versionJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8'));
+  check('版本历史记录 lists every released version, earliest included (1.0.0 → latest)',
+    versionsShown.length === versionJson.releases.length && versionsShown[0] === versionJson.version && versionsShown[versionsShown.length - 1] === '1.0.0',
+    JSON.stringify({ shown: versionsShown.length, expected: versionJson.releases.length, first: versionsShown[0], last: versionsShown[versionsShown.length - 1] }));
   // Style reference: version on the left, full 年月日 date on the right, entries
   // 「新增／改进／修正：功能／界面 - 描述」 ordered 新增 → 改进 → 修正.
   s = await ev(`(() => {

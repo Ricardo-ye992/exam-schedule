@@ -54,7 +54,9 @@ const ENTRY_RE = /^(新增|改进|修正)[：:]\s*(功能|界面)\s*[-–—]\s*
 const ORDER = { 新增: 0, 改进: 1, 修正: 2 };
 const problems = [];
 const releases = [];
-for (const { version, date } of dates.slice(0, 5)) {
+// Every released version, newest first and down to the very first one — the 版本历史记录 dialog
+// must be able to show the whole history (no "latest N" cut-off).
+for (const { version, date } of dates) {
   const raw = announcements[version];
   const list = Array.isArray(raw) ? raw.map((x) => String(x || '').trim()).filter(Boolean)
     : (typeof raw === 'string' ? raw.split('\n').map((x) => x.trim()).filter(Boolean) : []);

@@ -1,8 +1,9 @@
 
   /* ---------------- Version info & 更新日志 (V5) ---------------- */
   // version.json is written by scripts/make-version.mjs and served next to index.html on
-  // http(s). It carries the latest few releases (version, date, notes) so the footer version
-  // can open an in-app 更新日志 dialog and tell the user when a newer build is published.
+  // http(s). It carries every released version (version, date, entries) so the footer version
+  // can open the 版本历史记录 dialog with the full history and tell the user when a newer build
+  // is published. No truncation: version.json is generated from all CHANGELOG sections.
   const versionBtn = $('#versionBtn');
   const updateDot = $('#updateDot');
   const changelogDialog = $('#changelogDialog');

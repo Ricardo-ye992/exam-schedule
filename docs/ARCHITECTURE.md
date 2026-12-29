@@ -225,7 +225,7 @@ overwrite confirmation).
 | `index.html` | The whole application: inline CSS + JS, sample data, `APP_VERSION` |
 | `src/` | The hand-maintained source: `shell/*.html`, `styles/*.css`, `js/*.js` (see top of this file) |
 | `scripts/build.mjs` | Concatenates `src/` into `index.html` (byte-stable); `--check` fails when stale |
-| `scripts/make-version.mjs` | Writes `version.json` (latest 5 releases from CHANGELOG + `docs/announcements.json` entries) for the 版本历史记录 dialog and the newer-build dot |
+| `scripts/make-version.mjs` | Writes `version.json` (ALL releases from CHANGELOG + `docs/announcements.json` entries, newest first — no "latest N" cut-off) for the 版本历史记录 dialog and the newer-build dot |
 | `tests/unit/*.test.mjs`, `tests/run-unit.mjs` | Node unit tests for pure helpers (DOM-stub loader, no browser) |
 | `version.json` | Release feed served next to `index.html` (never cached by the service worker) |
 | `docs/announcements.json` | Per-version Chinese entry arrays in the 「新增／改进／修正：功能／界面 - 描述」 style (source for `version.json` releases[].entries; 更新公告写作规范 in CONTRIBUTING) |
