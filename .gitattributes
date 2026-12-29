@@ -10,3 +10,6 @@
 *.zip binary
 *.woff binary
 *.woff2 binary
+
+# iCalendar (RFC 5545) requires CRLF line endings: never normalise .ics to LF.
+*.ics text eol=crlf
