@@ -1817,8 +1817,8 @@ dialog::backdrop {
    Base layout pass per Apple HIG: title 34px bold, version 17px semibold, date 13px secondary,
    entries 15px regular at 1.6 line-height, a hairline between releases so each version reads as
    its own group; nothing in the wording changes. */
-.changelog-dialog .sheet-title { font-size: 2.125rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
-.changelog-dialog .sheet-head { min-height: 72px; }
+.changelog-dialog .sheet-title { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; }
+.changelog-dialog .sheet-head { min-height: 64px; }
 .changelog-dialog .sheet-body { padding: 20px 20px 24px; }
 /* 版本历史记录 (旧类名的兼容保留，避免其它地方引用时报错) */
 .feed-dialog .sheet { max-width: 520px; }
@@ -2627,7 +2627,7 @@ dialog::backdrop {
   'use strict';
 
   /* ---------------- Constants & initial exam data ---------------- */
-  const APP_VERSION = '1.5.2';
+  const APP_VERSION = '1.5.3';
   const STORAGE_KEY = 'final-exam-schedule-v2';
   // Schema version of the stored exam list. Absent means "v1 era" (the key was written without a
   // marker); a value greater than this build understands switches the page to read-only so a

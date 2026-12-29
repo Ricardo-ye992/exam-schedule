@@ -134,12 +134,15 @@ try {
     const ok = entries.every(e => /^(新增|改进|修正)：\\s*(功能|界面)\\s*-\\s*\\S/.test(e));
     const sorted = order.every((o, i) => i === 0 || o >= order[i - 1]);
     const timeRight = Math.round(head.querySelector('.cl-time').getBoundingClientRect().right) >= Math.round(head.getBoundingClientRect().right) - 2;
-    return { ver, time, n: entries.length, ok, sorted, timeRight, first: entries[0] || '' };
+    const total = document.querySelectorAll('#changelogBody .cl-entry').length;
+    return { ver, time, n: entries.length, total, ok, sorted, timeRight, first: entries[0] || '' };
   })()`);
   // The release date is the full 年-月-日 form (e.g. 2026年12月29日), never a relative label.
+  // The newest release may legitimately carry a single entry (a one-line fix), so the first
+  // section needs >= 1 entry while the whole dialog must still list several releases' entries.
   check('版本历史记录: first section has 版本号 + right-aligned 年月日 date and entries in 新增/改进/修正：功能/界面 - 描述 order',
-    s.ver === appVersion && /^\d{4}年\d{1,2}月\d{1,2}日$/.test(s.time) && s.n >= 2 && s.ok && s.sorted && s.timeRight,
-    JSON.stringify({ ver: s.ver, time: s.time, n: s.n, ok: s.ok, sorted: s.sorted, timeRight: s.timeRight }));
+    s.ver === appVersion && /^\d{4}年\d{1,2}月\d{1,2}日$/.test(s.time) && s.n >= 1 && s.total >= 2 && s.ok && s.sorted && s.timeRight,
+    JSON.stringify({ ver: s.ver, time: s.time, n: s.n, total: s.total, ok: s.ok, sorted: s.sorted, timeRight: s.timeRight }));
   // Check the entry texts only — the footer link to CHANGELOG.md is deliberately there.
   const annText = await ev(`[...document.querySelectorAll('#changelogBody .cl-entry')].map(p => p.textContent).join('\\n')`);
   const internal = /\b[ULMV]\d+\b/.test(annText) || /\b(src|scripts|tests)\//.test(annText) || /\b(localStorage|axe-core|PWA|version\.json|README)\b/.test(annText) || /\.(js|mjs|json|css|md)\b/.test(annText);

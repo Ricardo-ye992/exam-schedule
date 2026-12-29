@@ -11,6 +11,14 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - (nothing yet)
 
+## [1.5.3] - 2026-12-29
+
+### Fixed
+
+- 「版本历史记录」 dialog title was too large after the v1.5.2 typography pass (34px / 800).
+  Back to 20px / 700 (Title 3, -0.01em tracking); the header row is 64px again, aligned with
+  the other sheets. Everything else in the dialog is unchanged.
+
 ## [1.5.2] - 2026-12-29
 
 Release date format + a basic typography pass on the 「版本历史记录」 dialog (apple-design).
@@ -265,7 +273,8 @@ First public release. Single-file, local-first exam timetable.
 - **Tests**: 18 browser suites (400+ assertions) driven over the Chrome
   DevTools Protocol plus a zero-dependency static lint.
 
-[Unreleased]: https://github.com/Ricardo-ye992/exam-schedule/compare/v1.5.2...HEAD
+[Unreleased]: https://github.com/Ricardo-ye992/exam-schedule/compare/v1.5.3...HEAD
+[1.5.3]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.5.3
 [1.5.2]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.5.2
 [1.5.1]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.5.1
 [1.5.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.5.0
