@@ -43,7 +43,11 @@ if (!latest || latest.version !== pkg.version) {
 const FORBIDDEN = [
   /\b[ULMV]\d+\b/,                       // internal plan ids (U1, L1, M1, V1 …)
   /\b(?:CHANGELOG|README|version\.json|localStorage|SW|axe|OCR|PWA|src\/|scripts\/|tests\/)/i,
-  /[\w-]+\.(?:js|mjs|json|css|html|md)\b/ // file names
+  /[\w-]+\.(?:js|mjs|json|css|html|md)\b/, // file names
+  // Meta-commentary about how the announcement itself is written (not a change the user got).
+  // NOTE: "更新说明" alone is allowed (1.4.0 legitimately says the version button opens 更新说明);
+  // only phrases that talk ABOUT the writing are blocked.
+  /面向普通用户|这几句话|用几句话|讲清这次|更新说明现在|更新说明改|本次更新说明|公告的写法|写作规范|不再逐条/
 ];
 const problems = [];
 const releases = [];
