@@ -1,6 +1,11 @@
   /* ---------------- Constants & initial exam data ---------------- */
-  const APP_VERSION = '1.4.0';
+  const APP_VERSION = '1.5.0';
   const STORAGE_KEY = 'final-exam-schedule-v2';
+  // Schema version of the stored exam list. Absent means "v1 era" (the key was written without a
+  // marker); a value greater than this build understands switches the page to read-only so a
+  // newer release's data is never silently downgraded or overwritten (V6).
+  const SCHEMA_KEY = 'final-exam-schedule-schema';
+  const SCHEMA_VERSION = 1;
   const LEGACY_STORAGE_KEY = 'final-exam-schedule-v1';
   const LEGACY_SEED_IDS = ['seed-math', 'seed-english', 'seed-ds', 'seed-linear', 'seed-marx', 'seed-se'];
   const TYPES = ['开卷', '闭卷', '汇报'];

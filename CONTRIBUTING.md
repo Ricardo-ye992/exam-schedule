@@ -44,14 +44,32 @@ running DevTools endpoint (default `http://127.0.0.1:9334`).
 ## Releasing
 
 1. Bump `version` in `package.json`, `APP_VERSION` in `src/js/01-constants.js`, `BUILD_VERSION`
-   in `sw.js` and the top section of `CHANGELOG.md` together; then `npm run build` and
-   `npm run version` (`npm run lint` fails if any of them disagree).
+   in `sw.js` and the top section of `CHANGELOG.md` together; **write the user-facing
+   announcement for that version in `docs/announcements.json`** (see «更新公告写作规范» below);
+   then `npm run build` and `npm run version` (`npm run lint` fails if any of them disagree).
 2. `npm run screenshots` if the UI changed; `npm run release` to rebuild `release/`.
 3. Commit, then `git tag -a vX.Y.Z -m "Exam Schedule vX.Y.Z"` and push the tag. The
    `Release` workflow rebuilds the artifacts on a clean machine, checks that the tag
    matches `package.json`, and creates the GitHub Release with `SHA256SUMS.txt`.
 4. Pushing `main` also deploys `index.html` to GitHub Pages via `pages.yml` (enable
    Pages → Source: GitHub Actions once in the repository settings).
+
+## 更新公告写作规范（docs/announcements.json）
+
+应用里的「更新日志」弹窗给**用户**看，不是给开发者看的。每个版本在 `docs/announcements.json`
+里写一段中文公告（键是版本号，值是公告正文），由 `scripts/make-version.mjs` 并入 `version.json`，
+弹窗只展示这段文字；逐条的技术记录留在 `CHANGELOG.md`，弹窗底部只给一个链接。
+
+写作要求：
+
+1. **面向用户、只写中文**。项目只面向中国大学生，公告不写英文、不做双语。
+2. **凝练、通俗、总结性**：2–4 句话，说清「这次改了什么、对使用者有什么好处」，不要逐条罗列细碎改动。
+3. **不要出现内部编号、分类或项目术语**：不写 U1 / L1 / M1 / V1 这类清单编号，不写函数名、文件名、
+   脚本名、测试名，也不写「零依赖构建」「axe」「SW 版本化」「SRI」这类开发术语。
+4. **不要直接搬运 CHANGELOG 条目**：用自己的话重写，不复制英文条目，也不照抄中文技术描述。
+5. **语气自然、清晰**：像在告诉同学「这次更新你能用上什么」，避免营销腔与夸张表达。
+6. `npm run version` 会拒收过长（> 260 字）、过短（< 30 字）、缺少当前版本公告、含内部编号/术语或
+   文件名的内容；`npm run lint` 也会校验 `version.json` 与 `docs/announcements.json` 一致。
 
 ### Where things live
 

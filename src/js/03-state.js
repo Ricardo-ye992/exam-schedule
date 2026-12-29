@@ -41,16 +41,64 @@
     }
   }
 
+  // ---------------- Storage schema (V6) ----------------
+  // - SCHEMA_KEY holds the schema version of what is stored. Absent = data written by a build
+  //   before the marker existed → treat as version 1 and write the marker on the next save.
+  // - A stored version NEWER than this build understands → read-only: show what is stored, never
+  //   save over it (a later release may have added fields; saving would drop them).
+  // - migration: legacy v1 key → v2 key is already handled by loadLegacyExtras(); future
+  //   breaking changes add a step in migrateSchema() and bump SCHEMA_VERSION.
+  let storageReadOnly = false;
+
+  function readStoredSchema() {
+    try {
+      const raw = window.localStorage.getItem(SCHEMA_KEY);
+      if (raw === null || raw === '') return null;
+      const n = Number(raw);
+      return isFinite(n) && n >= 1 ? Math.floor(n) : null;
+    } catch (err) { return null; }
+  }
+
+  function migrateSchema(fromVersion) {
+    // Hook for future breaking migrations (e.g. rename a field). Today the only migration is
+    // "no marker → 1", which needs no data rewrite because normalizeExam() absorbs shape drift.
+    return fromVersion;
+  }
+
   function loadExams() {
+    storageReadOnly = false;
+    const stored = readStoredSchema();
+    if (stored !== null && stored > SCHEMA_VERSION) {
+      // Data from a newer release: load it (best effort) but refuse to write anything.
+      storageReadOnly = true;
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        const parsed = raw === null ? null : JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.map(normalizeExam).filter(Boolean);
+      } catch (err) { /* keep an empty read-only list */ }
+      return [];
+    }
+    if (stored !== null && stored < SCHEMA_VERSION) migrateSchema(stored);
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw !== null) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed.map(normalizeExam).filter(Boolean);
+        if (Array.isArray(parsed)) {
+          // Absent marker → mark as the current schema on the next write (do not write here:
+          // loadExams is also called on every storage sync).
+          return parsed.map(normalizeExam).filter(Boolean);
+        }
       }
     } catch (err) { /* fall through to the initial data */ }
     // First run on v2: the three real exams, plus any self-added entries carried over from v1.
     return cloneDefaultExams().concat(loadLegacyExtras());
+  }
+
+  function isStorageReadOnly() { return storageReadOnly === true; }
+
+  function markSchemaCurrent() {
+    if (storageReadOnly) return;
+    try { window.localStorage.setItem(SCHEMA_KEY, String(SCHEMA_VERSION)); } catch (err) { /* storage unavailable */ }
   }
 
   function saveExams() {
@@ -58,7 +106,9 @@
       const payload = state.exams.map(function (exam) {
         return Object.assign({ locked: false }, exam);
       });
+      if (storageReadOnly) return; // never overwrite data written by a newer release
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      markSchemaCurrent();
       storageWarned = false;
     } catch (err) { /* storage unavailable: keep working in memory */
       // A full quota or a private window would otherwise drop every edit silently on refresh.

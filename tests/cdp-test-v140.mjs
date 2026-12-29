@@ -119,9 +119,18 @@ try {
   // ---- V5: the 更新日志 dialog shows the current release ----
   await ev(`document.querySelector('#versionBtn').click()`);
   await wait(450);
-  s = await ev(`({ open: document.querySelector('#changelogDialog').open, title: document.querySelector('#changelogTitle').textContent, releases: document.querySelectorAll('#changelogBody .changelog-release').length, current: document.querySelector('#changelogBody .changelog-badge') ? document.querySelector('#changelogBody .changelog-badge').textContent : '', text: document.querySelector('#changelogBody').textContent.slice(0, 80) })`);
+  s = await ev(`({ open: document.querySelector('#changelogDialog').open, title: document.querySelector('#changelogTitle').textContent, releases: document.querySelectorAll('#changelogBody .changelog-release').length, current: document.querySelector('#changelogBody .changelog-badge') ? document.querySelector('#changelogBody .changelog-badge').textContent : '', text: document.querySelector('#changelogBody').textContent })`);
   check('V5: clicking the version opens the 更新日志 dialog with releases from version.json',
-    s.open && s.title === '更新日志' && s.releases >= 2 && s.text.length > 10, JSON.stringify(s));
+    s.open && s.title === '更新日志' && s.releases >= 2 && s.text.length > 10, JSON.stringify({ open: s.open, releases: s.releases }));
+  // V8: the dialog shows user-facing Chinese announcements, not CHANGELOG bullets / internal codes.
+  s = await ev(`({ paras: document.querySelectorAll('#changelogBody .changelog-announcement').length, first: (document.querySelector('#changelogBody .changelog-announcement') || {}).textContent || '', hasNotes: !!document.querySelector('#changelogBody .changelog-notes') })`);
+  check('V8: every release shows a Chinese announcement paragraph (no raw CHANGELOG notes list)',
+    s.paras >= 2 && s.first.length >= 30 && /[\u4e00-\u9fff]/.test(s.first) && !s.hasNotes, JSON.stringify({ paras: s.paras, len: s.first.length, hasNotes: s.hasNotes }));
+  // Check the announcement paragraphs only — the footer link to CHANGELOG.md is deliberately there.
+  const annText = await ev(`[...document.querySelectorAll('#changelogBody .changelog-announcement')].map(p => p.textContent).join('\\n')`);
+  const internal = /\b[ULMV]\d+\b/.test(annText) || /\b(src|scripts|tests)\//.test(annText) || /\b(localStorage|axe-core|PWA|version\.json|README)\b/.test(annText) || /\.(js|mjs|json|css|md)\b/.test(annText);
+  check('V8: the announcement text contains no internal item codes or developer jargon',
+    !internal && annText.length > 100 && /[\u4e00-\u9fff]/.test(annText), JSON.stringify({ internal, len: annText.length }));
   await ev(`document.querySelector('#closeChangelogBtn').click()`);
   await wait(200);
   s = await ev(`({ open: document.querySelector('#changelogDialog').open, cls: document.documentElement.classList.contains('dialog-open') })`);
@@ -136,6 +145,17 @@ try {
   check('V4: a plain reload after a release shows the newly published HTML (network-first navigation)',
     s.ver === 'v99.0.0-test', JSON.stringify(s));
   // after the new HTML is loaded, the update toast may appear (waiting worker) — dismiss by reloading
+  // ---- L3: 日历订阅 dialog explains the public URL + defaults off ----
+  await ev(`document.querySelector('#feedBtn').click()`);
+  await wait(300);
+  s = await ev(`({ open: document.querySelector('#feedDialog').open, title: document.querySelector('#feedTitle').textContent, url: document.querySelector('#feedUrl').textContent, warn: document.querySelector('#feedWarning').textContent, lead: document.querySelector('#feedLead').textContent })`);
+  check('L3: 日历订阅 dialog shows the subscription URL (…/feed/timetable.ics) and a public-URL warning',
+    s.open && s.title === '日历订阅' && /feed\/timetable\.ics$/.test(s.url) && /公开/.test(s.warn) && /默认关闭/.test(s.warn), JSON.stringify({ open: s.open, url: s.url }));
+  await ev(`document.querySelector('#closeFeedBtn').click()`);
+  await wait(200);
+  s = await ev(`({ open: document.querySelector('#feedDialog').open, cls: document.documentElement.classList.contains('dialog-open') })`);
+  check('L3: closing 日历订阅 releases the scroll lock', !s.open && !s.cls, JSON.stringify(s));
+
   const realErrors = errors.filter(e => !/^Warning: Parameter not found: /.test(String(e)));
   check('No console / runtime errors', realErrors.length === 0, JSON.stringify(realErrors.slice(0, 3)));
 } finally {

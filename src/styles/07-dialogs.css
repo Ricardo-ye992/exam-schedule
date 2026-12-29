@@ -490,6 +490,33 @@ dialog::backdrop {
 }
 .update-dot[hidden] { display: none; }
 .changelog-dialog .sheet { max-width: 560px; }
+.feed-dialog .sheet { max-width: 520px; }
+.feed-lead { margin: 0 0 12px; color: var(--label); font-size: 0.875rem; line-height: 1.65; }
+.feed-url-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.feed-url {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0.5px solid var(--card-border);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--bg-grouped);
+  color: var(--label);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  word-break: break-all;
+  user-select: all;
+}
+.feed-steps { margin: 0 0 12px; padding-left: 20px; color: var(--label-2); font-size: 0.8125rem; line-height: 1.7; }
+.feed-steps li { margin: 0 0 2px; }
+.feed-warning {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--status-warning-surface, var(--fill-2));
+  color: var(--label);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
 .sheet-head-spacer { justify-self: end; width: 60px; }
 .changelog-body { margin: 0; padding: 0; }
 .changelog-release { margin: 0 0 18px; }
@@ -511,8 +538,7 @@ dialog::backdrop {
   font-size: 0.6875rem;
   font-weight: 600;
 }
-.changelog-notes { margin: 0; padding-left: 18px; color: var(--label-2); font-size: 0.8125rem; line-height: 1.6; }
-.changelog-notes li { margin: 0 0 4px; }
+.changelog-announcement { margin: 0; color: var(--label); font-size: 0.875rem; line-height: 1.7; }
 .changelog-empty { color: var(--label-2); font-size: 0.875rem; }
 .changelog-more { margin: 10px 0 0; font-size: 0.75rem; color: var(--label-2); }
 .remind-toggle[aria-pressed="true"] { background: var(--accent-fill); color: #ffffff; }

@@ -11,6 +11,41 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - (nothing yet)
 
+## [1.5.0] - 2026-12-29
+
+Third batch: user-facing update announcements (V8), an optional calendar subscription feed (L3)
+and storage migration governance (V6). Project positioning is Chinese-only, for Chinese students.
+
+### Added
+
+- **V8 — user-facing update announcements**: `docs/announcements.json` holds one short Chinese
+  summary per release (2–4 sentences, written for students); `scripts/make-version.mjs` merges it
+  into `version.json` (`releases[].announcement`) and refuses text with internal item codes
+  (U1/L1/M1/V1 …), file names or developer jargon, or raw CHANGELOG bullets. The 「更新日志」
+  dialog now shows only those summaries (CHANGELOG stays a secondary link at the bottom).
+  `CONTRIBUTING.md` gains «更新公告写作规范».
+- **L3 — calendar subscription (optional, OFF by default)**: `feed/exams.json` template →
+  `scripts/make-feed.mjs` → `feed/timetable.ics` (RFC 5545, Asia/Shanghai, VALARM 24h).
+  `.github/workflows/feed.yml` rebuilds it on template changes and daily; `pages.yml` deploys
+  `feed/`. The footer 「日历订阅」 dialog shows the subscription URL, how to subscribe, and a
+  clear notice that the URL is public and the feature is disabled until the owner enables it.
+  While `enabled` is false the published calendar contains no events.
+- **V6 — storage schema & migration governance**: `final-exam-schedule-schema` marker (absent =
+  legacy v1-era data, written as 1 on the next save, no rewrite needed thanks to
+  `normalizeExam`); a stored schema NEWER than the build switches the page to read-only — a
+  banner and a toast explain it, add/bulk/import entries are refused, and `saveExams()` never
+  overwrites the newer data; `migrateSchema()` is the hook for future breaking migrations.
+
+### Changed
+
+- `version.json` release entries now carry `announcement` instead of `notes`; lint validates the
+  wording rules and `docs/announcements.json` matches `version.json`.
+- Unit tests: announcements (6) and feed (7) suites added (88 total).
+
+### Fixed
+
+- The 日历与提醒 group's button list in `cdp-test-ia.mjs` includes the new `feedBtn`.
+
 ## [1.4.0] - 2026-12-28
 
 Second batch of the optimisation plan: maintainability (L1/L2), reminder tiers (L5) and the
@@ -198,7 +233,8 @@ First public release. Single-file, local-first exam timetable.
 - **Tests**: 18 browser suites (400+ assertions) driven over the Chrome
   DevTools Protocol plus a zero-dependency static lint.
 
-[Unreleased]: https://github.com/Ricardo-ye992/exam-schedule/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/Ricardo-ye992/exam-schedule/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.5.0
 [1.4.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.4.0
 [1.3.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.3.0
 [1.2.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.2.0

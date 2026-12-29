@@ -107,6 +107,7 @@ on every `persistExams()`, on a timer, on `visibilitychange`, and at init.
 | `#bulkDialog` | bulk import + OCR queue | `openBulkDialog('paste' \| 'ocr')`; paste text, file pick or OCR results |
 | `#conflictDialog` | duplicate / overlap warning | 「返回修改」 or 「仍然添加/保存」 |
 | `#discardDialog` | unsaved exam-form draft | opened by 取消 / Esc / backdrop only when the form differs from its baseline; 「继续编辑」 or 「放弃修改」 |
+| `#feedDialog` | 日历订阅 | shows `…/feed/timetable.ics`, subscribe steps, and the public-URL / default-OFF warning; copy button |
 | `#overwriteDialog` | backup overwrite confirmation | second step after 「覆盖当前数据」: names both counts, 「取消」 or 「覆盖导入」 |
 
 `syncModalClass()` toggles `html.dialog-open` (scroll lock) whenever a `<dialog>` is open or
@@ -171,6 +172,16 @@ the filter panel is open.
   is queued (`pendingUpdateOffer`) and flushed on dialog `close` / OCR end. A reload requested
   mid-edit keeps the draft and asks the user to finish first.
 
+## Storage schema & migration (V6)
+
+- `final-exam-schedule-schema` (a number) marks the schema of the stored exam list. Absent → legacy
+  data from before the marker: loads normally (normalizeExam absorbs shape drift), and the marker
+  is written as `1` on the next save — no data rewrite.
+- A stored schema NEWER than `SCHEMA_VERSION` → **read-only**: banner + toast explain why, add /
+  bulk / import entries refuse to open, and `saveExams()` never overwrites (a newer release may
+  have added fields). `migrateSchema(from)` is the hook for future breaking migrations.
+- Backup JSON still uses its own `version` field (schema 2) validated by `parseBackupText`.
+
 ## Storage keys
 
 | Key | Owner |
@@ -217,6 +228,9 @@ overwrite confirmation).
 | `scripts/make-version.mjs` | Writes `version.json` (latest 5 releases from CHANGELOG) for the 更新日志 dialog and the newer-build dot |
 | `tests/unit/*.test.mjs`, `tests/run-unit.mjs` | Node unit tests for pure helpers (DOM-stub loader, no browser) |
 | `version.json` | Release feed served next to `index.html` (never cached by the service worker) |
+| `docs/announcements.json` | Per-version Chinese announcement text (source for `version.json` releases[].announcement; 更新公告写作规范 in CONTRIBUTING) |
+| `feed/exams.json`, `feed/timetable.ics` | Optional calendar-subscription template → static feed (L3); template is OFF by default (`enabled:false` → empty calendar); built by `scripts/make-feed.mjs`, refreshed by `.github/workflows/feed.yml` |
+| `scripts/make-feed.mjs` | `feed/exams.json` → `feed/timetable.ics` (RFC 5545, Asia/Shanghai, VALARM); `--check` verifies freshness |
 | `scripts/lint.mjs` | Zero-dependency static gate: script syntax, unique ids, ARIA references, no debug leftovers, SPDX + version consistency, and release/ freshness (committed html + SHA256SUMS match `index.html`) |
 | `scripts/make-screenshots.mjs` | Rebuilds `docs/screenshots/*.png` from sample data with a frozen clock (`Emulation.setTimezoneOverride` + a `Date` shim) |
 | `scripts/make-release.mjs` | Writes `release/exam-schedule-v<version>.html`, a reproducible `.zip` (own zip writer + `node:zlib`) and `SHA256SUMS.txt`; refuses to run when `APP_VERSION`, `package.json` and `CHANGELOG.md` disagree |

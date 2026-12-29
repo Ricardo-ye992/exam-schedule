@@ -393,6 +393,7 @@
   // 批量导入 now lives inside the add sheet: the add sheet closes first (force = skip the draft
   // guard, the user picked another way in), then the bulk sheet opens on top of the list.
   openBulkBtn.addEventListener('click', function () {
+    if (isStorageReadOnly()) { showReadOnlyToast(); return; }
     if (examDialog.open) closeAddDialog(true);
     openBulkDialog('paste');
   });

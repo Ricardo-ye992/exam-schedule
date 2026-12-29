@@ -11,6 +11,16 @@
     state.calMonth = ref.getMonth();
   }
 
+  function showReadOnlyToast() {
+    showToast('当前为只读模式：数据来自更新版本的页面，无法修改；请刷新页面后再试', { duration: 5000 });
+  }
+
+  function showReadOnlyNotice() {
+    const banner = $('#readOnlyBanner');
+    if (banner) banner.hidden = false;
+    showToast('这页数据来自更新版本的 Exam Schedule，已进入只读模式；请刷新页面以更新后使用', { duration: 8000 });
+  }
+
   function init() {
     const verEl = $('#appVersion');
     if (verEl) verEl.textContent = 'v' + APP_VERSION;
@@ -31,6 +41,9 @@
     updateRemindButton();
     syncReminders();
     scheduleReminderTimer();
+    // V6: data written by a newer release → read-only, with a clear banner so the user knows
+    // why edits will not stick (and that the page itself is fine).
+    if (isStorageReadOnly()) showReadOnlyNotice();
     // Refresh "today"/countdown labels if the page stays open across midnight.
     window.setInterval(function () {
       if (document.hidden) return;

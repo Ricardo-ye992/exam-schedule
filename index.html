@@ -737,7 +737,18 @@ html.dialog-open, html.dialog-open body { overflow: hidden; }
   color: var(--separator);
 }
 .stats-line strong { color: var(--label); font-weight: 600; }
-
+/* V6: read-only banner shown when stored data comes from a newer release */
+.readonly-banner {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--fill-2, rgba(120, 120, 128, 0.12));
+  color: var(--label);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  border: 0.5px solid var(--card-border);
+}
+.readonly-banner[hidden] { display: none; }
 /* ============================================================
    Exam timeline
    ============================================================ */
@@ -1802,6 +1813,33 @@ dialog::backdrop {
 }
 .update-dot[hidden] { display: none; }
 .changelog-dialog .sheet { max-width: 560px; }
+.feed-dialog .sheet { max-width: 520px; }
+.feed-lead { margin: 0 0 12px; color: var(--label); font-size: 0.875rem; line-height: 1.65; }
+.feed-url-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.feed-url {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0.5px solid var(--card-border);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--bg-grouped);
+  color: var(--label);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  word-break: break-all;
+  user-select: all;
+}
+.feed-steps { margin: 0 0 12px; padding-left: 20px; color: var(--label-2); font-size: 0.8125rem; line-height: 1.7; }
+.feed-steps li { margin: 0 0 2px; }
+.feed-warning {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--status-warning-surface, var(--fill-2));
+  color: var(--label);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
 .sheet-head-spacer { justify-self: end; width: 60px; }
 .changelog-body { margin: 0; padding: 0; }
 .changelog-release { margin: 0 0 18px; }
@@ -1823,8 +1861,7 @@ dialog::backdrop {
   font-size: 0.6875rem;
   font-weight: 600;
 }
-.changelog-notes { margin: 0; padding-left: 18px; color: var(--label-2); font-size: 0.8125rem; line-height: 1.6; }
-.changelog-notes li { margin: 0 0 4px; }
+.changelog-announcement { margin: 0; color: var(--label); font-size: 0.875rem; line-height: 1.7; }
 .changelog-empty { color: var(--label-2); font-size: 0.875rem; }
 .changelog-more { margin: 10px 0 0; font-size: 0.75rem; color: var(--label-2); }
 .remind-toggle[aria-pressed="true"] { background: var(--accent-fill); color: #ffffff; }
@@ -2144,6 +2181,7 @@ dialog::backdrop {
 <div class="page">
   <div class="layout">
     <main class="main-col" id="main">
+      <p class="readonly-banner" id="readOnlyBanner" role="status" hidden>当前数据来自更新版本的 Exam Schedule 页面。为避免丢失新版本字段，本页面暂时只读：可以查看、导出备份，但修改不会保存。请刷新页面或稍后重试。</p>
       <header class="page-head">
         <div class="page-head-copy">
           <h1 class="page-title" id="pageTitle">我的考试安排</h1>
@@ -2281,6 +2319,7 @@ dialog::backdrop {
             <button class="btn btn--tinted remind-toggle" type="button" id="remindToggle" aria-pressed="false">
               <span id="remindToggleLabel">开启考试提醒</span>
             </button>
+            <button class="btn btn--tinted" type="button" id="feedBtn" title="日历订阅地址（需在仓库开启，默认关闭）">日历订阅</button>
           </div>
           <div class="remind-tiers" id="remindTiers" role="group" aria-label="提醒档位" hidden>
             <label class="remind-tier"><input type="checkbox" data-tier="3d"><span>提前 3 天</span></label>
@@ -2533,6 +2572,29 @@ dialog::backdrop {
   </div>
 </dialog>
 
+<dialog class="sheet-dialog feed-dialog" id="feedDialog" aria-labelledby="feedTitle">
+  <div class="sheet">
+    <header class="sheet-head">
+      <button class="btn btn--plain sheet-cancel" type="button" id="closeFeedBtn">关闭</button>
+      <h2 class="sheet-title" id="feedTitle">日历订阅</h2>
+      <span class="sheet-head-spacer" aria-hidden="true"></span>
+    </header>
+    <div class="sheet-body" id="feedBody" tabindex="-1">
+      <p class="feed-lead" id="feedLead"></p>
+      <div class="feed-url-row">
+        <code class="feed-url" id="feedUrl"></code>
+        <button class="btn btn--tinted" type="button" id="copyFeedBtn">复制链接</button>
+      </div>
+      <ol class="feed-steps">
+        <li>复制上面的订阅地址。</li>
+        <li>在手机或电脑日历里选择「订阅日历 / 添加日历账户 / 通过网址添加」。</li>
+        <li>粘贴地址并确认，日历会用这个地址自动刷新。</li>
+      </ol>
+      <p class="feed-warning" id="feedWarning"></p>
+    </div>
+  </div>
+</dialog>
+
 <div class="toast" id="toast" role="status" aria-live="polite">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
   <span id="toastText"></span>
@@ -2544,8 +2606,13 @@ dialog::backdrop {
   'use strict';
 
   /* ---------------- Constants & initial exam data ---------------- */
-  const APP_VERSION = '1.4.0';
+  const APP_VERSION = '1.5.0';
   const STORAGE_KEY = 'final-exam-schedule-v2';
+  // Schema version of the stored exam list. Absent means "v1 era" (the key was written without a
+  // marker); a value greater than this build understands switches the page to read-only so a
+  // newer release's data is never silently downgraded or overwritten (V6).
+  const SCHEMA_KEY = 'final-exam-schedule-schema';
+  const SCHEMA_VERSION = 1;
   const LEGACY_STORAGE_KEY = 'final-exam-schedule-v1';
   const LEGACY_SEED_IDS = ['seed-math', 'seed-english', 'seed-ds', 'seed-linear', 'seed-marx', 'seed-se'];
   const TYPES = ['开卷', '闭卷', '汇报'];
@@ -2723,16 +2790,64 @@ dialog::backdrop {
     }
   }
 
+  // ---------------- Storage schema (V6) ----------------
+  // - SCHEMA_KEY holds the schema version of what is stored. Absent = data written by a build
+  //   before the marker existed → treat as version 1 and write the marker on the next save.
+  // - A stored version NEWER than this build understands → read-only: show what is stored, never
+  //   save over it (a later release may have added fields; saving would drop them).
+  // - migration: legacy v1 key → v2 key is already handled by loadLegacyExtras(); future
+  //   breaking changes add a step in migrateSchema() and bump SCHEMA_VERSION.
+  let storageReadOnly = false;
+
+  function readStoredSchema() {
+    try {
+      const raw = window.localStorage.getItem(SCHEMA_KEY);
+      if (raw === null || raw === '') return null;
+      const n = Number(raw);
+      return isFinite(n) && n >= 1 ? Math.floor(n) : null;
+    } catch (err) { return null; }
+  }
+
+  function migrateSchema(fromVersion) {
+    // Hook for future breaking migrations (e.g. rename a field). Today the only migration is
+    // "no marker → 1", which needs no data rewrite because normalizeExam() absorbs shape drift.
+    return fromVersion;
+  }
+
   function loadExams() {
+    storageReadOnly = false;
+    const stored = readStoredSchema();
+    if (stored !== null && stored > SCHEMA_VERSION) {
+      // Data from a newer release: load it (best effort) but refuse to write anything.
+      storageReadOnly = true;
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        const parsed = raw === null ? null : JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.map(normalizeExam).filter(Boolean);
+      } catch (err) { /* keep an empty read-only list */ }
+      return [];
+    }
+    if (stored !== null && stored < SCHEMA_VERSION) migrateSchema(stored);
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw !== null) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed.map(normalizeExam).filter(Boolean);
+        if (Array.isArray(parsed)) {
+          // Absent marker → mark as the current schema on the next write (do not write here:
+          // loadExams is also called on every storage sync).
+          return parsed.map(normalizeExam).filter(Boolean);
+        }
       }
     } catch (err) { /* fall through to the initial data */ }
     // First run on v2: the three real exams, plus any self-added entries carried over from v1.
     return cloneDefaultExams().concat(loadLegacyExtras());
+  }
+
+  function isStorageReadOnly() { return storageReadOnly === true; }
+
+  function markSchemaCurrent() {
+    if (storageReadOnly) return;
+    try { window.localStorage.setItem(SCHEMA_KEY, String(SCHEMA_VERSION)); } catch (err) { /* storage unavailable */ }
   }
 
   function saveExams() {
@@ -2740,7 +2855,9 @@ dialog::backdrop {
       const payload = state.exams.map(function (exam) {
         return Object.assign({ locked: false }, exam);
       });
+      if (storageReadOnly) return; // never overwrite data written by a newer release
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      markSchemaCurrent();
       storageWarned = false;
     } catch (err) { /* storage unavailable: keep working in memory */
       // A full quota or a private window would otherwise drop every edit silently on refresh.
@@ -3693,7 +3810,7 @@ dialog::backdrop {
     if (examDialog.open) examDialog.close();
   });
 
-  openAddBtn.addEventListener('click', openAddDialog);
+  openAddBtn.addEventListener('click', function () { if (isStorageReadOnly()) { showReadOnlyToast(); return; } openAddDialog(); });
   cancelAddBtn.addEventListener('click', function () { closeAddDialog(); });
 
   examDialog.addEventListener('click', function (event) {
@@ -5080,6 +5197,7 @@ dialog::backdrop {
   // 批量导入 now lives inside the add sheet: the add sheet closes first (force = skip the draft
   // guard, the user picked another way in), then the bulk sheet opens on top of the list.
   openBulkBtn.addEventListener('click', function () {
+    if (isStorageReadOnly()) { showReadOnlyToast(); return; }
     if (examDialog.open) closeAddDialog(true);
     openBulkDialog('paste');
   });
@@ -5631,6 +5749,16 @@ dialog::backdrop {
     state.calMonth = ref.getMonth();
   }
 
+  function showReadOnlyToast() {
+    showToast('当前为只读模式：数据来自更新版本的页面，无法修改；请刷新页面后再试', { duration: 5000 });
+  }
+
+  function showReadOnlyNotice() {
+    const banner = $('#readOnlyBanner');
+    if (banner) banner.hidden = false;
+    showToast('这页数据来自更新版本的 Exam Schedule，已进入只读模式；请刷新页面以更新后使用', { duration: 8000 });
+  }
+
   function init() {
     const verEl = $('#appVersion');
     if (verEl) verEl.textContent = 'v' + APP_VERSION;
@@ -5651,6 +5779,9 @@ dialog::backdrop {
     updateRemindButton();
     syncReminders();
     scheduleReminderTimer();
+    // V6: data written by a newer release → read-only, with a clear banner so the user knows
+    // why edits will not stick (and that the page itself is fine).
+    if (isStorageReadOnly()) showReadOnlyNotice();
     // Refresh "today"/countdown labels if the page stays open across midnight.
     window.setInterval(function () {
       if (document.hidden) return;
@@ -5885,6 +6016,9 @@ dialog::backdrop {
     });
   }
 
+  // Each release shows its user-facing announcement: a short plain-Chinese summary written for
+  // students (docs/announcements.json → version.json), NOT the developer CHANGELOG bullets.
+  // The full CHANGELOG stays a secondary link at the bottom.
   function renderChangelog() {
     if (!changelogBody) return;
     const info = versionInfo;
@@ -5893,16 +6027,21 @@ dialog::backdrop {
       changelogBody.innerHTML = '<p class="changelog-empty">没有可显示的更新记录。</p>';
       return;
     }
-    changelogBody.innerHTML = releases.map(function (r) {
+    const html = releases.map(function (r) {
       const isCurrent = r.version === APP_VERSION;
       const badge = isCurrent ? '<span class="changelog-badge">当前版本</span>' : '';
-      const notes = (r.notes || []).map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('');
+      const text = r.announcement || '';
+      const body = text
+        ? '<p class="changelog-announcement">' + esc(text) + '</p>'
+        : '<p class="changelog-empty">这一版没有单独写更新说明。</p>';
       return '<section class="changelog-release">' +
         '<h3 class="changelog-release-head"><span class="changelog-version">v' + esc(r.version) + '</span>' +
         '<span class="changelog-date">' + esc(r.date || '') + '</span>' + badge + '</h3>' +
-        '<ul class="changelog-notes">' + notes + '</ul>' +
+        body +
       '</section>';
-    }).join('') + '<p class="changelog-more">完整记录见仓库的 CHANGELOG.md。</p>';
+    }).join('');
+    changelogBody.innerHTML = html +
+      '<p class="changelog-more">想看逐条的技术改动记录，可前往仓库的 CHANGELOG.md。</p>';
   }
 
   function openChangelog() {
@@ -5927,6 +6066,63 @@ dialog::backdrop {
   });
   loadVersionInfo().then(function () { checkPublishedVersion(); });
   window.__examScheduleCheckVersion = checkPublishedVersion;
+
+  /* ---------------- Calendar subscription feed (L3) ---------------- */
+  // The app is single-file with no backend, so "subscribe by URL" only works when the owner
+  // publishes a static .ics from this repository (feed/exams.json → feed/timetable.ics, built by
+  // scripts/make-feed.mjs and deployed to Pages by .github/workflows/feed.yml). It is OFF by
+  // default; the dialog explains how to turn it on and warns that the URL is public.
+  const feedBtn = $('#feedBtn');
+  const feedDialog = $('#feedDialog');
+  const feedLead = $('#feedLead');
+  const feedBody = $('#feedBody');
+  const feedUrl = $('#feedUrl');
+  const feedWarning = $('#feedWarning');
+  const copyFeedBtn = $('#copyFeedBtn');
+  const closeFeedBtn = $('#closeFeedBtn');
+
+  function feedBaseUrl() {
+    // Page URL without the file name: https://user.github.io/repo/ → …/feed/timetable.ics
+    const page = location.href.split(/[?#]/)[0];
+    const dir = page.slice(0, page.lastIndexOf('/') + 1);
+    return dir + 'feed/timetable.ics';
+  }
+
+  function feedUrlAvailable() {
+    return location.protocol === 'http:' || location.protocol === 'https:';
+  }
+
+  function renderFeedDialog() {
+    const base = feedUrlAvailable() ? feedBaseUrl() : '（请用 https 打开本页后再使用订阅）';
+    feedUrl.textContent = base;
+    feedLead.textContent = '在手机或电脑日历里订阅这个地址，日历会自动刷新你在本仓库发布的考试安排；考试改期或新增后无需重新导入。';
+    feedWarning.textContent = '注意：订阅地址是公开的，任何拿到链接的人都能读取其中的考试信息。该功能默认关闭；只有在项目里开启订阅模板并重新发布后，这个地址才会包含你的考试。请只填写可以公开的内容。';
+  }
+
+  function openFeedDialog() {
+    renderFeedDialog();
+    if (!feedDialog.open) feedDialog.showModal();
+    syncModalClass();
+    window.requestAnimationFrame(function () { if (feedBody) feedBody.focus(); });
+  }
+
+  if (feedBtn) feedBtn.addEventListener('click', openFeedDialog);
+  if (closeFeedBtn) closeFeedBtn.addEventListener('click', function () { if (feedDialog.open) feedDialog.close(); });
+  if (feedDialog) {
+    feedDialog.addEventListener('click', function (event) { if (event.target === feedDialog) feedDialog.close(); });
+    feedDialog.addEventListener('close', function () { syncModalClass(); });
+  }
+  if (copyFeedBtn) {
+    copyFeedBtn.addEventListener('click', function () {
+      const text = feedUrl.textContent || '';
+      const done = function () { showToast('订阅链接已复制'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { showToast('复制失败，请手动选中链接复制'); });
+      } else {
+        showToast('当前环境不支持一键复制，请手动选中链接复制');
+      }
+    });
+  }
 })();
 </script>
 </body>

@@ -51,6 +51,9 @@
     });
   }
 
+  // Each release shows its user-facing announcement: a short plain-Chinese summary written for
+  // students (docs/announcements.json → version.json), NOT the developer CHANGELOG bullets.
+  // The full CHANGELOG stays a secondary link at the bottom.
   function renderChangelog() {
     if (!changelogBody) return;
     const info = versionInfo;
@@ -59,16 +62,21 @@
       changelogBody.innerHTML = '<p class="changelog-empty">没有可显示的更新记录。</p>';
       return;
     }
-    changelogBody.innerHTML = releases.map(function (r) {
+    const html = releases.map(function (r) {
       const isCurrent = r.version === APP_VERSION;
       const badge = isCurrent ? '<span class="changelog-badge">当前版本</span>' : '';
-      const notes = (r.notes || []).map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('');
+      const text = r.announcement || '';
+      const body = text
+        ? '<p class="changelog-announcement">' + esc(text) + '</p>'
+        : '<p class="changelog-empty">这一版没有单独写更新说明。</p>';
       return '<section class="changelog-release">' +
         '<h3 class="changelog-release-head"><span class="changelog-version">v' + esc(r.version) + '</span>' +
         '<span class="changelog-date">' + esc(r.date || '') + '</span>' + badge + '</h3>' +
-        '<ul class="changelog-notes">' + notes + '</ul>' +
+        body +
       '</section>';
-    }).join('') + '<p class="changelog-more">完整记录见仓库的 CHANGELOG.md。</p>';
+    }).join('');
+    changelogBody.innerHTML = html +
+      '<p class="changelog-more">想看逐条的技术改动记录，可前往仓库的 CHANGELOG.md。</p>';
   }
 
   function openChangelog() {

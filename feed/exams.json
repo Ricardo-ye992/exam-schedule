@@ -1,0 +1,8 @@
+{
+  "_说明": "日历订阅模板：默认关闭（enabled=false），页面不会发布任何考试数据。开启（enabled=true）后，feed/timetable.ics 会由 Actions 生成并部署到 Pages，订阅地址可被任何拿到链接的人读取，请只填写你想公开的考试。",
+  "enabled": false,
+  "exams": [
+    { "id": "sample-a", "course": "示例课程甲", "datetime": "2027-01-05T09:00", "endTime": "11:00", "location": "示例楼 101", "type": "闭卷", "notes": "" },
+    { "id": "sample-b", "course": "示例课程乙", "datetime": "2027-01-07T14:00", "endTime": "16:00", "location": "示例楼 202", "type": "开卷", "notes": "" }
+  ]
+}

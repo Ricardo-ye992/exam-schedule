@@ -380,4 +380,15 @@
   color: var(--separator);
 }
 .stats-line strong { color: var(--label); font-weight: 600; }
-
+/* V6: read-only banner shown when stored data comes from a newer release */
+.readonly-banner {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--fill-2, rgba(120, 120, 128, 0.12));
+  color: var(--label);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  border: 0.5px solid var(--card-border);
+}
+.readonly-banner[hidden] { display: none; }

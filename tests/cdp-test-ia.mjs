@@ -86,7 +86,7 @@ check('Panel groups actions by task: 备份与恢复 / 日历与提醒 / 打印�
   ia.groupCount === 3 &&
   JSON.stringify(ia.groups.map(g => g.title)) === JSON.stringify(['备份与恢复', '日历与提醒', '打印清单']) &&
   JSON.stringify(ia.groups[0].ids) === JSON.stringify(['exportBackupBtn', 'importBackupBtn']) &&
-  JSON.stringify(ia.groups[1].ids) === JSON.stringify(['exportCalendarBtn', 'remindToggle']) &&
+  JSON.stringify(ia.groups[1].ids) === JSON.stringify(['exportCalendarBtn', 'remindToggle', 'feedBtn']) &&
   JSON.stringify(ia.groups[2].ids) === JSON.stringify(['printBtn']),
   JSON.stringify(ia.groups));
 check('批量导入 moved into the 添加考试 sheet entry card; the page head has no bulk button any more',

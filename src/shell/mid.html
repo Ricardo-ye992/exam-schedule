@@ -29,6 +29,7 @@
 <div class="page">
   <div class="layout">
     <main class="main-col" id="main">
+      <p class="readonly-banner" id="readOnlyBanner" role="status" hidden>当前数据来自更新版本的 Exam Schedule 页面。为避免丢失新版本字段，本页面暂时只读：可以查看、导出备份，但修改不会保存。请刷新页面或稍后重试。</p>
       <header class="page-head">
         <div class="page-head-copy">
           <h1 class="page-title" id="pageTitle">我的考试安排</h1>
@@ -166,6 +167,7 @@
             <button class="btn btn--tinted remind-toggle" type="button" id="remindToggle" aria-pressed="false">
               <span id="remindToggleLabel">开启考试提醒</span>
             </button>
+            <button class="btn btn--tinted" type="button" id="feedBtn" title="日历订阅地址（需在仓库开启，默认关闭）">日历订阅</button>
           </div>
           <div class="remind-tiers" id="remindTiers" role="group" aria-label="提醒档位" hidden>
             <label class="remind-tier"><input type="checkbox" data-tier="3d"><span>提前 3 天</span></label>
@@ -415,6 +417,29 @@
       <span class="sheet-head-spacer" aria-hidden="true"></span>
     </header>
     <div class="sheet-body" id="changelogBody" tabindex="-1"></div>
+  </div>
+</dialog>
+
+<dialog class="sheet-dialog feed-dialog" id="feedDialog" aria-labelledby="feedTitle">
+  <div class="sheet">
+    <header class="sheet-head">
+      <button class="btn btn--plain sheet-cancel" type="button" id="closeFeedBtn">关闭</button>
+      <h2 class="sheet-title" id="feedTitle">日历订阅</h2>
+      <span class="sheet-head-spacer" aria-hidden="true"></span>
+    </header>
+    <div class="sheet-body" id="feedBody" tabindex="-1">
+      <p class="feed-lead" id="feedLead"></p>
+      <div class="feed-url-row">
+        <code class="feed-url" id="feedUrl"></code>
+        <button class="btn btn--tinted" type="button" id="copyFeedBtn">复制链接</button>
+      </div>
+      <ol class="feed-steps">
+        <li>复制上面的订阅地址。</li>
+        <li>在手机或电脑日历里选择「订阅日历 / 添加日历账户 / 通过网址添加」。</li>
+        <li>粘贴地址并确认，日历会用这个地址自动刷新。</li>
+      </ol>
+      <p class="feed-warning" id="feedWarning"></p>
+    </div>
   </div>
 </dialog>
 

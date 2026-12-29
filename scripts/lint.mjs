@@ -6,6 +6,7 @@
 // - SPDX header present and APP_VERSION matches package.json
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -93,7 +94,25 @@ else {
     if (vj.app !== 'exam-schedule') fail('version.json app field is not exam-schedule');
     if (vj.version !== pkg.version) fail(`version.json version (${vj.version}) != package.json (${pkg.version}) — run: npm run version`);
     if (!Array.isArray(vj.releases) || !vj.releases.length) fail('version.json has no releases');
+    // V8: every release must carry a user-facing Chinese announcement (no raw CHANGELOG notes,
+    // no internal item codes / jargon / file names).
+    const BAD = [/\b[ULMV]\d+\b/, /\b(?:CHANGELOG|README|version\.json|localStorage|axe|OCR|PWA|src\/|scripts\/|tests\/)/i, /[\w-]+\.(?:js|mjs|json|css|html|md)\b/];
+    for (const r of (vj.releases || [])) {
+      if (typeof r.announcement !== 'string' || r.announcement.trim().length < 30) fail(`version.json release ${r.version} has no user-facing announcement`);
+      else for (const re of BAD) { const hit = r.announcement.match(re); if (hit) fail(`version.json announcement ${r.version} contains internal detail "${hit[0]}"`); }
+      if (r.notes) fail(`version.json release ${r.version} still carries raw CHANGELOG notes`);
+    }
+    // and it must match docs/announcements.json (source of truth for the wording)
+    if (fs.existsSync(path.join(ROOT, 'docs', 'announcements.json'))) {
+      const ann = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs', 'announcements.json'), 'utf8'));
+      if (!ann[pkg.version]) fail('docs/announcements.json has no announcement for ' + pkg.version);
+    }
   } catch (e) { fail('version.json is not valid JSON: ' + e.message); }
+}
+// L3: feed/timetable.ics must match what scripts/make-feed.mjs generates from feed/exams.json.
+if (fs.existsSync(path.join(ROOT, 'feed', 'exams.json'))) {
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'make-feed.mjs'), '--check'], { encoding: 'utf8' });
+  if (r.status !== 0) fail('feed/timetable.ics is stale (run: npm run feed)');
 }
 const chg = fs.existsSync(path.join(ROOT, 'CHANGELOG.md')) ? fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8') : '';
 if (chg && !chg.includes('## [' + pkg.version + ']')) fail(`CHANGELOG.md has no section for ${pkg.version}`);

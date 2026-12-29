@@ -37,6 +37,7 @@ jobs:
           cp manifest.webmanifest sw.js version.json _site/
           mkdir -p _site/docs/icons
           cp docs/icons/*.png _site/docs/icons/
+          if [ -d feed ]; then mkdir -p _site/feed && cp feed/* _site/feed/; fi
           touch _site/.nojekyll
 
       - uses: actions/configure-pages@v5

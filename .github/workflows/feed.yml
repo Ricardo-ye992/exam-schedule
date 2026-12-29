@@ -1,0 +1,49 @@
+name: Build calendar subscription feed
+
+# Regenerates feed/timetable.ics from feed/exams.json on every push that touches the template
+# or the generator, and once a day so a subscription URL keeps serving a fresh calendar.
+# Repository Settings → Actions → General may need "Read and write permissions" for the
+# commit-back step; if that is not allowed, the file is still uploaded to Pages by pages.yml.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'feed/**'
+      - 'scripts/make-feed.mjs'
+      - '.github/workflows/feed.yml'
+  schedule:
+    - cron: '17 22 * * *' # 06:17 Beijing time daily
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Rebuild feed/timetable.ics
+        run: node scripts/make-feed.mjs
+
+      - name: Validate the generated calendar (RFC 5545 basics)
+        run: node scripts/make-feed.mjs --check
+
+      - name: Commit feed/timetable.ics when it changed
+        run: |
+          if git diff --quiet -- feed/timetable.ics; then
+            echo "feed unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add feed/timetable.ics
+          git commit -m "chore: refresh calendar subscription feed"
+          git push
