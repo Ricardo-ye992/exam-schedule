@@ -3,7 +3,7 @@
 > 一个**单文件、本地优先**的考试时间表 / 考试安排：双击 HTML 就能用，数据只保存在你自己的浏览器里——没有账号、没有后端、没有广告、没有统计上报。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.6.0-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.7.0-informational)](CHANGELOG.md)
 [![No dependencies](https://img.shields.io/badge/runtime-zero%20dependencies-brightgreen)](THIRD-PARTY-NOTICES.md)
 
 中文 · [English summary ↓](#english-summary) · **在线体验**：<https://ricardo-ye992.github.io/exam-schedule/>（可「添加到主屏幕」离线使用）
@@ -154,7 +154,7 @@ npx serve .
 
 **Q：为什么是单个大文件，不拆成工程？**
 
-「下载一个文件就能用」是核心定位：没有构建、没有依赖、可以直接 `file://` 打开。仓库里有 18 套浏览器测试（400+ 断言）与静态检查来保证质量。
+「下载一个文件就能用」是核心定位：没有构建、没有依赖、可以直接 `file://` 打开。仓库里有 **23 套浏览器测试**（离线 22 套约 480 项断言，`npm test` 输出为准；另 1 套 OCR 需联网，`npm run test:ocr`）、**127 条纯函数单测**（`npm run test:unit`）与静态检查（`npm run lint`）来保证质量。
 
 ## 关键词与适用场景
 
@@ -186,8 +186,8 @@ npm run release       # 生成 release/ 下的单文件、zip 与 SHA256SUMS.txt
 
 | 产物 | 说明 |
 | --- | --- |
-| `release/exam-schedule-v1.6.0.html` | 与 `index.html` 相同的单文件，可直接下载使用 |
-| `release/exam-schedule-v1.6.0.zip` | 单文件 + manifest / sw.js / version.json / 图标 + README / LICENSE / CHANGELOG / 第三方声明 / 架构文档 |
+| `release/exam-schedule-v1.7.0.html` | 与 `index.html` 相同的单文件，可直接下载使用 |
+| `release/exam-schedule-v1.7.0.zip` | 单文件 + manifest / sw.js / version.json / 图标 + README / LICENSE / CHANGELOG / 第三方声明 / 架构文档 |
 | `release/SHA256SUMS.txt` | 上述两个文件的 SHA-256，可 `sha256sum -c SHA256SUMS.txt` 校验 |
 
 - 发布脚本会先校验 `index.html` 的 SPDX 头、`APP_VERSION` 与 `CHANGELOG.md` 版本一致，不一致直接失败；
@@ -231,7 +231,7 @@ What it does:
 
 The only network request in the whole app is the first OCR run, which fetches Tesseract.js 7.0.0 and the Simplified Chinese model from jsDelivr (pinned versions, see `THIRD-PARTY-NOTICES.md`). No telemetry, no remote fonts, no third-party scripts otherwise.
 
-Testing: 18 browser suites driven over the Chrome DevTools Protocol (400+ assertions) plus a zero-dependency static lint (`npm run lint`, `npm test`). Requires Node.js ≥ 22 and a Chromium-based browser; `tests/harness.mjs` launches a headless browser for you.
+Testing: 23 browser suites driven over the Chrome DevTools Protocol (22 offline, ~480 assertions; `npm test` prints the current counts; the 23rd is the OCR suite, `npm run test:ocr`, which needs network) plus 127 pure-function unit tests (`npm run test:unit`) and a zero-dependency static lint (`npm run lint`). Requires Node.js ≥ 22 and a Chromium-based browser; `tests/harness.mjs` launches a headless browser for you.
 
 Known limits: Simplified Chinese UI only, reminders only fire while a tab is open, OCR needs a one-time network fetch, and the app is intentionally a single HTML file rather than a bundled project.
 

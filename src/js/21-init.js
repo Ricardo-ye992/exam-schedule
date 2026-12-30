@@ -38,7 +38,7 @@
     const verEl = $('#appVersion');
     if (verEl) verEl.textContent = 'v' + APP_VERSION;
     showLocalCopyNote();
-    state.exams = loadExams();
+    replaceExams(loadExams(), { persist: false });
     sortExams();
     syncAutoCompletion(false);
     setSegmentedValue(typeFilter, '全部');
@@ -81,7 +81,7 @@
     // letting the next save here silently overwrite them.
     window.addEventListener('storage', function (event) {
       if (event.key !== STORAGE_KEY && event.key !== null) return;
-      state.exams = loadExams();
+      replaceExams(loadExams(), { persist: false });
       sortExams();
       syncAutoCompletion(false);
       renderAll();

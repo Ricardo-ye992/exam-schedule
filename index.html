@@ -1890,7 +1890,9 @@ dialog::backdrop {
 }
 .cl-ver { color: var(--label); font-size: 1.0625rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .cl-time { margin-left: auto; color: var(--label-2); font-size: 0.8125rem; line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.cl-group + .cl-group { margin-top: 14px; }
+/* U11: gap between the 新增 / 改进 / 修正 groups is 2x the old 14px so the three groups read
+   apart; other distances (entry 6px, release 20px, head 10px) are unchanged. */
+.cl-group + .cl-group { margin-top: 28px; }
 .cl-entry {
   margin: 0;
   color: var(--label);
@@ -2667,7 +2669,7 @@ dialog::backdrop {
   'use strict';
 
   /* ---------------- Constants & initial exam data ---------------- */
-  const APP_VERSION = '1.6.0';
+  const APP_VERSION = '1.7.0';
   const STORAGE_KEY = 'final-exam-schedule-v2';
   // Schema version of the stored exam list. Absent means "v1 era" (the key was written without a
   // marker); a value greater than this build understands switches the page to read-only so a
@@ -2906,20 +2908,32 @@ dialog::backdrop {
 
   function isStorageReadOnly() { return storageReadOnly === true; }
 
+  // Single write guard for every entry point that mutates the exam list: returns false (and
+  // explains why) when the stored data comes from a newer release, so a click can never make
+  // the list look edited while the write is silently refused.
+  function ensureWritable() {
+    if (!isStorageReadOnly()) return true;
+    if (typeof showReadOnlyToast === 'function') showReadOnlyToast();
+    return false;
+  }
+
   function markSchemaCurrent() {
     if (storageReadOnly) return;
     try { window.localStorage.setItem(SCHEMA_KEY, String(SCHEMA_VERSION)); } catch (err) { /* storage unavailable */ }
   }
 
+  // Returns true when the list was persisted. In read-only mode it refuses and returns false
+  // (never overwrite data written by a newer release) so callers can tell "not saved".
   function saveExams() {
+    if (storageReadOnly) return false;
     try {
       const payload = state.exams.map(function (exam) {
         return Object.assign({ locked: false }, exam);
       });
-      if (storageReadOnly) return; // never overwrite data written by a newer release
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
       markSchemaCurrent();
       storageWarned = false;
+      return true;
     } catch (err) { /* storage unavailable: keep working in memory */
       // A full quota or a private window would otherwise drop every edit silently on refresh.
       // Deferred so it lands *after* the caller's "saved" toast (which would otherwise hide it).
@@ -2929,6 +2943,7 @@ dialog::backdrop {
           showToast('未能写入本机存储，数据可能不会保留；请用「导出备份」保存一份', { duration: 6000 });
         }, 0);
       }
+      return false;
     }
   }
   let storageWarned = false;
@@ -2939,6 +2954,16 @@ dialog::backdrop {
     sortExams();
     syncAutoCompletion(false);
     saveExams();
+  }
+
+  // F6: single place that replaces the whole exam list with a new array (delete, backup overwrite,
+  // storage load/sync). Keeps the ordering + auto-completion + persistence sequence identical to
+  // the callers it replaced; `persist` defaults to true, pass false for the load/sync paths.
+  function replaceExams(next, options) {
+    state.exams = Array.isArray(next) ? next : [];
+    const persist = !options || options.persist !== false;
+    if (persist) persistExams();
+    return state.exams;
   }
 
   /* ---------------- Date formatting ---------------- */
@@ -3649,10 +3674,15 @@ dialog::backdrop {
   }
 
   /* ---------------- List actions ---------------- */
+  // Actions that change stored data (everything except the view-only reset-filters) go through
+  // ensureWritable(): in read-only mode they are refused with the same toast the toolbar uses,
+  // so no click can change the in-memory list or show a fake 「已删除 / 已保存」 confirmation.
+  const MUTATING_ACTIONS = ['set-status', 'edit', 'delete', 'add', 'bulk-import'];
   listEl.addEventListener('click', function (event) {
     const actionEl = event.target.closest('[data-action]');
     if (!actionEl) return;
     const action = actionEl.dataset.action;
+    if (MUTATING_ACTIONS.indexOf(action) !== -1 && !ensureWritable()) return;
     if (action === 'set-status') {
       setExamStatus(actionEl.dataset.id, actionEl.dataset.target);
     } else if (action === 'edit') {
@@ -3892,7 +3922,7 @@ dialog::backdrop {
     if (examDialog.open) examDialog.close();
   });
 
-  openAddBtn.addEventListener('click', function () { if (isStorageReadOnly()) { showReadOnlyToast(); return; } openAddDialog(); });
+  openAddBtn.addEventListener('click', function () { if (!ensureWritable()) return; openAddDialog(); });
   cancelAddBtn.addEventListener('click', function () { closeAddDialog(); });
 
   examDialog.addEventListener('click', function (event) {
@@ -4089,10 +4119,6 @@ dialog::backdrop {
     }
     return { all: all, start: all.length ? all[0].start : '', end: all.length && all[0].end ? all[0].end : '', match: all.length ? all[0].match : '' };
   }
-  function normalizeTimeToken(value) {
-    const m = String(value || '').trim().match(/^([01]?\d|2[0-3])\s*[:：]\s*([0-5]\d)$/);
-    return m ? pad2(+m[1]) + ':' + m[2] : '';
-  }
   function extractTypeInfo(text) {
     const s = String(text || '');
     let m;
@@ -4192,22 +4218,24 @@ dialog::backdrop {
       multi: false
     };
   }
-  function parseExamOcrText(text) {
+  // Row-style OCR output (a table line that holds the date, no course labels): try to read a
+  // single exam from that row. Returns a partial result or null when the text is not row-style.
+  function ocrRowParts(text) {
     const t = normalizeOcrText(text);
+    if (/(?:课程名称|考试课程|考试科目|课程|科目)\s*[:：]/.test(t)) return null;
     const lines = t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
-    const labeledCourse = /(?:课程名称|考试课程|考试科目|课程|科目)\s*[:：]/.test(t);
+    const rowLine = lines.find(function (l) {
+      return !!extractDateInfo(l) && !/^(?:课程名称|考试课程|考试科目|课程)\s+(?:考试时间|考试日期|时间)/.test(l);
+    });
+    if (!rowLine) return null;
+    const parts = flexibleParts(rowLine);
+    if (!parts.date && !parts.course) return null;
+    return ocrResultFromParts(parts);
+  }
 
-    // Row-style OCR output (tables without colons): parse the line that holds the date.
-    if (!labeledCourse) {
-      const rowLine = lines.find(function (l) {
-        return !!extractDateInfo(l) && !/^(?:课程名称|考试课程|考试科目|课程)\s+(?:考试时间|考试日期|时间)/.test(l);
-      });
-      if (rowLine) {
-        const parts = flexibleParts(rowLine);
-        if (parts.date || parts.course) return ocrResultFromParts(parts);
-      }
-    }
-
+  // Field extraction from a free-form notice (dates, times, type, location, term, course).
+  function ocrFieldsFromText(text) {
+    const t = normalizeOcrText(text);
     const result = { course: '', date: '', start: '', end: '', location: '', type: '闭卷', term: '', notes: '', inferred: [], multi: false };
     const dateInfo = extractDateInfo(t);
     if (dateInfo) {
@@ -4260,6 +4288,12 @@ dialog::backdrop {
     result.course = cleanCourseText(course, extras);
     if (!result.course) result.inferred.push('course');
     return result;
+  }
+
+  function parseExamOcrText(text) {
+    const row = ocrRowParts(text);
+    if (row) return row;
+    return ocrFieldsFromText(text);
   }
   function splitOcrBlocks(t) {
     const lines = t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
@@ -4661,7 +4695,7 @@ dialog::backdrop {
     const name = exam.course;
     const removed = exam;
     const removedIndex = state.exams.indexOf(exam);
-    state.exams = state.exams.filter(function (e) { return e.id !== id; });
+    replaceExams(state.exams.filter(function (e) { return e.id !== id; }), { persist: false });
     saveExams();
     deleteDialog.close();
     pendingDeleteId = null;
@@ -4803,13 +4837,14 @@ dialog::backdrop {
   }
 
   function applyImport(mode) {
+    if (!ensureWritable()) { pendingImport = null; if (backupDialog.open) backupDialog.close(); return; }
     const parsed = pendingImport;
     pendingImport = null;
     if (!parsed) return;
     let added = 0;
     let skipped = 0;
     if (mode === 'overwrite') {
-      state.exams = parsed.exams.slice();
+      replaceExams(parsed.exams.slice(), { persist: false });
       added = state.exams.length;
     } else {
       const existing = {};
@@ -4834,7 +4869,7 @@ dialog::backdrop {
   }
 
   exportBackupBtn.addEventListener('click', exportBackup);
-  importBackupBtn.addEventListener('click', function () { importBackupInput.click(); });
+  importBackupBtn.addEventListener('click', function () { if (!ensureWritable()) return; importBackupInput.click(); });
   importBackupInput.addEventListener('change', function () {
     const file = importBackupInput.files && importBackupInput.files[0];
     importBackupInput.value = '';
@@ -5049,9 +5084,13 @@ dialog::backdrop {
     }
     return { date: m[1] + '-' + m[2] + '-' + m[3], time: m[4] + ':' + m[5] };
   }
-  function parseIcsText(text) {
-    const unfolded = String(text || '').replace(/\r?\n[ \t]/g, '');
-    const lines = unfolded.split(/\r?\n/);
+  // Unfold RFC 5545 continuation lines (CRLF + one WSP) and split into lines.
+  function unfoldIcsText(text) {
+    return String(text || '').replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
+  }
+
+  // Collect the lines of every BEGIN:VEVENT … END:VEVENT block (outer blocks only).
+  function collectVevents(lines) {
     const rawEvents = [];
     let cur = null;
     lines.forEach(function (line) {
@@ -5059,71 +5098,82 @@ dialog::backdrop {
       if (/^END:VEVENT/i.test(line)) { if (cur) rawEvents.push(cur); cur = null; return; }
       if (cur) cur.push(line);
     });
+    return rawEvents;
+  }
+
+  // Turn one VEVENT block into an exam candidate. VALARM lines are skipped (their DESCRIPTION is
+  // "1 小时后考试：…" and must never override the event fields).
+  function icsBlockToExam(block) {
+    let summary = '';
+    let location = '';
+    let description = '';
+    let dtstart = '';
+    let dtend = '';
+    let inAlarm = false;
+    block.forEach(function (line) {
+      if (/^BEGIN:VALARM/i.test(line)) { inAlarm = true; return; }
+      if (/^END:VALARM/i.test(line)) { inAlarm = false; return; }
+      if (inAlarm) return;
+      const c = line.indexOf(':');
+      if (c === -1) return;
+      const left = line.slice(0, c);
+      const value = line.slice(c + 1);
+      const key = left.split(';')[0].toUpperCase();
+      if (key === 'SUMMARY') summary = icsUnescapeText(value);
+      else if (key === 'LOCATION') location = icsUnescapeText(value);
+      else if (key === 'DESCRIPTION') description = icsUnescapeText(value);
+      else if (key === 'DTSTART') dtstart = value;
+      else if (key === 'DTEND') dtend = value;
+    });
+    let type = '';
+    const tm = summary.match(/^\s*[【\[]\s*(半开卷|开卷|闭卷|汇报)\s*[】\]]/);
+    if (tm) { type = tm[1]; summary = summary.slice(tm[0].length).trim(); }
+    if (!type) {
+      const dm = description.match(/考试类型\s*[:：]\s*(半开卷|开卷|闭卷|汇报)/);
+      if (dm) type = dm[1];
+    }
+    if (!type) {
+      const ti = extractTypeInfo(summary);
+      if (ti) type = ti.type;
+    }
+    const course = summary.replace(/^(?:考试|课程)\s*[:：]\s*/, '').trim();
+    if (!location) {
+      const lm = description.match(/考试地点\s*[:：]\s*([^\n]+)/);
+      if (lm) location = lm[1].trim();
+    }
+    let term = '';
+    const termMatch = description.match(/学期\s*[:：]\s*([^\n]+)/);
+    if (termMatch) term = termMatch[1].trim();
+    let notes = '';
+    const noteMatch = description.match(/备注\s*[:：]\s*([^\n]+)/);
+    if (noteMatch) notes = noteMatch[1].trim();
+    else if (description && !/考试地点\s*[:：]|考试时间\s*[:：]|考试类型\s*[:：]/.test(description)) {
+      notes = description.replace(/\s+/g, ' ').trim().slice(0, 100);
+    }
+    const startD = parseIcsDateTime(dtstart);
+    const endD = dtend ? parseIcsDateTime(dtend) : null;
+    const endTime = endD && startD && endD.date === startD.date ? endD.time : '';
+    const cand = makeExamCandidate({
+      course: course,
+      date: startD ? startD.date : '',
+      start: startD ? startD.time : '',
+      end: endTime,
+      location: location,
+      type: type || '闭卷',
+      term: term,
+      notes: notes
+    });
+    return { course: course, cand: cand };
+  }
+
+  function parseIcsText(text) {
+    const rawEvents = collectVevents(unfoldIcsText(text));
     const items = [];
     const invalid = [];
     rawEvents.forEach(function (block, idx) {
-      let summary = '';
-      let location = '';
-      let description = '';
-      let dtstart = '';
-      let dtend = '';
-      let inAlarm = false;
-      block.forEach(function (line) {
-        // VALARM blocks carry their own DESCRIPTION ("1 小时后考试：…"); never let them override the event fields.
-        if (/^BEGIN:VALARM/i.test(line)) { inAlarm = true; return; }
-        if (/^END:VALARM/i.test(line)) { inAlarm = false; return; }
-        if (inAlarm) return;
-        const c = line.indexOf(':');
-        if (c === -1) return;
-        const left = line.slice(0, c);
-        const value = line.slice(c + 1);
-        const key = left.split(';')[0].toUpperCase();
-        if (key === 'SUMMARY') summary = icsUnescapeText(value);
-        else if (key === 'LOCATION') location = icsUnescapeText(value);
-        else if (key === 'DESCRIPTION') description = icsUnescapeText(value);
-        else if (key === 'DTSTART') dtstart = value;
-        else if (key === 'DTEND') dtend = value;
-      });
-      let type = '';
-      const tm = summary.match(/^\s*[【\[]\s*(半开卷|开卷|闭卷|汇报)\s*[】\]]/);
-      if (tm) { type = tm[1]; summary = summary.slice(tm[0].length).trim(); }
-      if (!type) {
-        const dm = description.match(/考试类型\s*[:：]\s*(半开卷|开卷|闭卷|汇报)/);
-        if (dm) type = dm[1];
-      }
-      if (!type) {
-        const ti = extractTypeInfo(summary);
-        if (ti) type = ti.type;
-      }
-      const course = summary.replace(/^(?:考试|课程)\s*[:：]\s*/, '').trim();
-      if (!location) {
-        const lm = description.match(/考试地点\s*[:：]\s*([^\n]+)/);
-        if (lm) location = lm[1].trim();
-      }
-      let term = '';
-      const termMatch = description.match(/学期\s*[:：]\s*([^\n]+)/);
-      if (termMatch) term = termMatch[1].trim();
-      let notes = '';
-      const noteMatch = description.match(/备注\s*[:：]\s*([^\n]+)/);
-      if (noteMatch) notes = noteMatch[1].trim();
-      else if (description && !/考试地点\s*[:：]|考试时间\s*[:：]|考试类型\s*[:：]/.test(description)) {
-        notes = description.replace(/\s+/g, ' ').trim().slice(0, 100);
-      }
-      const startD = parseIcsDateTime(dtstart);
-      const endD = dtend ? parseIcsDateTime(dtend) : null;
-      const endTime = endD && startD && endD.date === startD.date ? endD.time : '';
-      const cand = makeExamCandidate({
-        course: course,
-        date: startD ? startD.date : '',
-        start: startD ? startD.time : '',
-        end: endTime,
-        location: location,
-        type: type || '闭卷',
-        term: term,
-        notes: notes
-      });
-      if (cand.error) invalid.push({ label: 'VEVENT ' + (idx + 1) + (course ? '《' + course + '》' : ''), reason: cand.error });
-      else items.push(cand.exam);
+      const r = icsBlockToExam(block);
+      if (r.cand.error) invalid.push({ label: 'VEVENT ' + (idx + 1) + (r.course ? '《' + r.course + '》' : ''), reason: r.cand.error });
+      else items.push(r.cand.exam);
     });
     return { items: items, invalid: invalid };
   }
@@ -5279,7 +5329,7 @@ dialog::backdrop {
   // 批量导入 now lives inside the add sheet: the add sheet closes first (force = skip the draft
   // guard, the user picked another way in), then the bulk sheet opens on top of the list.
   openBulkBtn.addEventListener('click', function () {
-    if (isStorageReadOnly()) { showReadOnlyToast(); return; }
+    if (!ensureWritable()) return;
     if (examDialog.open) closeAddDialog(true);
     openBulkDialog('paste');
   });
@@ -5324,7 +5374,6 @@ dialog::backdrop {
   const REMIND_KEY = 'final-exam-schedule-remind';
   const REMINDED_KEY = 'final-exam-schedule-reminded';
   const REMIND_PREFS_KEY = 'final-exam-schedule-remind-prefs';
-  const REMIND_24H_MS = 24 * 60 * 60 * 1000;
   const REMIND_1H_MS = 60 * 60 * 1000;
   // Optional reminder tiers. '24h' and '1h' are always on (the historical behaviour); the
   // others can be switched on in the 日历与提醒 panel and are persisted in REMIND_PREFS_KEY.
@@ -5684,6 +5733,7 @@ dialog::backdrop {
   let autoTimer = null;
 
   function lockExam(exam, notify) {
+    if (!ensureWritable()) return;
     exam.status = 'completed';
     exam.locked = true;
     exam.manual = false;
@@ -5694,6 +5744,7 @@ dialog::backdrop {
   }
 
   function setExamStatus(id, target) {
+    if (!ensureWritable()) return;
     const exam = state.exams.find(function (e) { return e.id === id; });
     if (!exam || (target !== 'completed' && target !== 'pending')) return;
     // Once the deadline is reached, the status is locked and every manual change is refused.
@@ -5858,7 +5909,7 @@ dialog::backdrop {
     const verEl = $('#appVersion');
     if (verEl) verEl.textContent = 'v' + APP_VERSION;
     showLocalCopyNote();
-    state.exams = loadExams();
+    replaceExams(loadExams(), { persist: false });
     sortExams();
     syncAutoCompletion(false);
     setSegmentedValue(typeFilter, '全部');
@@ -5901,7 +5952,7 @@ dialog::backdrop {
     // letting the next save here silently overwrite them.
     window.addEventListener('storage', function (event) {
       if (event.key !== STORAGE_KEY && event.key !== null) return;
-      state.exams = loadExams();
+      replaceExams(loadExams(), { persist: false });
       sortExams();
       syncAutoCompletion(false);
       renderAll();
@@ -6056,6 +6107,24 @@ dialog::backdrop {
       reminderLevel: reminderLevel,
       activeRemindTiers: activeRemindTiers,
       REMIND_TIERS: REMIND_TIERS,
+      // F3: OCR text extraction + CSV helpers (pure, no DOM)
+      normalizeOcrText: normalizeOcrText,
+      extractDateInfo: extractDateInfo,
+      extractTimesInfo: extractTimesInfo,
+      extractTypeInfo: extractTypeInfo,
+      extractTermInfo: extractTermInfo,
+      extractLocationInfo: extractLocationInfo,
+      cleanCourseText: cleanCourseText,
+      parseExamOcrText: parseExamOcrText,
+      parseExamOcrList: parseExamOcrList,
+      splitCsvLine: splitCsvLine,
+      detectDelimiter: detectDelimiter,
+      // F4: sub-functions of the two split parsers (each unit-testable on its own)
+      unfoldIcsText: unfoldIcsText,
+      collectVevents: collectVevents,
+      icsBlockToExam: icsBlockToExam,
+      ocrRowParts: ocrRowParts,
+      ocrFieldsFromText: ocrFieldsFromText,
       setRemindTiersForTest: function (tiers) { remindTiers = normalizeRemindTiers(tiers || {}); }
     };
   }

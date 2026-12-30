@@ -32,6 +32,24 @@
       reminderLevel: reminderLevel,
       activeRemindTiers: activeRemindTiers,
       REMIND_TIERS: REMIND_TIERS,
+      // F3: OCR text extraction + CSV helpers (pure, no DOM)
+      normalizeOcrText: normalizeOcrText,
+      extractDateInfo: extractDateInfo,
+      extractTimesInfo: extractTimesInfo,
+      extractTypeInfo: extractTypeInfo,
+      extractTermInfo: extractTermInfo,
+      extractLocationInfo: extractLocationInfo,
+      cleanCourseText: cleanCourseText,
+      parseExamOcrText: parseExamOcrText,
+      parseExamOcrList: parseExamOcrList,
+      splitCsvLine: splitCsvLine,
+      detectDelimiter: detectDelimiter,
+      // F4: sub-functions of the two split parsers (each unit-testable on its own)
+      unfoldIcsText: unfoldIcsText,
+      collectVevents: collectVevents,
+      icsBlockToExam: icsBlockToExam,
+      ocrRowParts: ocrRowParts,
+      ocrFieldsFromText: ocrFieldsFromText,
       setRemindTiersForTest: function (tiers) { remindTiers = normalizeRemindTiers(tiers || {}); }
     };
   }

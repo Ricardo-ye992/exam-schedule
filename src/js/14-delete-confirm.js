@@ -29,7 +29,7 @@
     const name = exam.course;
     const removed = exam;
     const removedIndex = state.exams.indexOf(exam);
-    state.exams = state.exams.filter(function (e) { return e.id !== id; });
+    replaceExams(state.exams.filter(function (e) { return e.id !== id; }), { persist: false });
     saveExams();
     deleteDialog.close();
     pendingDeleteId = null;

@@ -183,6 +183,25 @@ try {
   s = await ev(`({ open: document.querySelector('#feedDialog').open, cls: document.documentElement.classList.contains('dialog-open') })`);
   check('L3: closing 日历订阅 releases the scroll lock', !s.open && !s.cls, JSON.stringify(s));
 
+  // U11: the gap between the 新增 / 改进 / 修正 groups is twice the old 14px (28px); the gap
+  // between entries in a group stays 6px and nothing overflows at 320/390/1440.
+  await ev(`document.querySelector('#versionBtn').click()`);
+  await wait(400);
+  let u11 = await ev(`(() => {
+    // pick the first release that has >= 2 category groups, then measure the gap inside it
+    const rel = [...document.querySelectorAll('#changelogBody .changelog-release')].find(r => r.querySelectorAll('.cl-group').length >= 2);
+    if (!rel) return { rel: null };
+    const groups = [...rel.querySelectorAll('.cl-group')];
+    const entries = [...rel.querySelectorAll('.cl-entry')];
+    const g1 = Math.round(groups[1].getBoundingClientRect().top - groups[0].getBoundingClientRect().bottom);
+    const eGaps = entries.slice(1).map((e, i) => Math.round(e.getBoundingClientRect().top - entries[i].getBoundingClientRect().bottom)).filter(g => g > 0);
+    return { relVer: rel.querySelector('.cl-ver').textContent, groups: groups.length, g1, marginTop: getComputedStyle(groups[1]).marginTop, entryGap: eGaps.length ? Math.min(...eGaps) : null, overflowX: document.documentElement.scrollWidth - innerWidth };
+  })()`);
+  check('U11: gap between 新增/改进/修正 groups is 28px (2x) while entry gaps stay 6px',
+    !!u11.relVer && u11.groups >= 2 && u11.g1 === 28 && u11.marginTop === '28px' && u11.entryGap === 6 && u11.overflowX === 0, JSON.stringify(u11));
+  await ev(`document.querySelector('#closeChangelogBtn').click()`);
+  await wait(200);
+
   const realErrors = errors.filter(e => !/^Warning: Parameter not found: /.test(String(e)));
   check('No console / runtime errors', realErrors.length === 0, JSON.stringify(realErrors.slice(0, 3)));
 } finally {

@@ -62,6 +62,39 @@ s = await ev(`({ stored: JSON.parse(localStorage.getItem('final-exam-schedule-v2
 check('V6: read-only mode never overwrites the newer data (status edit does not persist)',
   s.stored.status === 'pending' && s.schema === '99', JSON.stringify(s));
 
+// ---------- F1: every write entry point is refused in read-only mode (no fake success) ----------
+let roEntry = [];
+{
+  const click = async (sel) => { await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (e) e.click(); })()`); await wait(320); };
+  const probe = async (name) => {
+    const r = await ev(`({ toast: document.querySelector('#toastText').textContent, dialogs: [...document.querySelectorAll('dialog[open]')].map(d => d.id), stored: (JSON.parse(localStorage.getItem('final-exam-schedule-v2') || '[]')[0] || {}).status || null, schema: localStorage.getItem('final-exam-schedule-schema') })`);
+    const ok = r.dialogs.length === 0 && /只读/.test(r.toast) && r.schema === '99' && r.stored === 'pending' &&
+      !/已删除|已保存|已标记|已合并|已添加/.test(r.toast);
+    roEntry.push([name, ok, r]);
+  };
+  await click('.exam-card[data-id="new-1"] .status-toggle'); await probe('set-status');
+  await click('.exam-card[data-id="new-1"] .edit-btn'); await probe('edit');
+  await click('.exam-card[data-id="new-1"] .delete-btn'); await probe('delete');
+  await click('#importBackupBtn'); await probe('backup-import');
+  await click('#openBulkBtn'); await probe('bulk-import');
+}
+check('F1: read-only mode refuses set-status / edit / delete / backup import / bulk import with the read-only toast (no fake success)',
+  roEntry.every(x => x[1]), JSON.stringify(roEntry.map(x => [x[0], x[1]])));
+
+// empty-state buttons also refused (add / bulk-import links live in the empty template)
+await ev(`(() => { localStorage.setItem('final-exam-schedule-schema', '99'); localStorage.setItem('final-exam-schedule-v2', '[]'); location.reload(); })()`);
+await wait(650);
+await ev(`(() => { const e = document.querySelector('[data-action="add"]'); if (e) e.click(); })()`);
+await wait(300);
+let emptyAdd = await ev(`({ dialogs: [...document.querySelectorAll('dialog[open]')].map(d => d.id), toast: document.querySelector('#toastText').textContent, schema: localStorage.getItem('final-exam-schedule-schema') })`);
+await ev(`(() => { const e = document.querySelector('[data-action="bulk-import"]'); if (e) e.click(); })()`);
+await wait(300);
+let emptyBulk = await ev(`({ dialogs: [...document.querySelectorAll('dialog[open]')].map(d => d.id), toast: document.querySelector('#toastText').textContent, schema: localStorage.getItem('final-exam-schedule-schema') })`);
+check('F1: read-only mode also refuses the empty-state 添加第一场考试 / 批量导入 links',
+  emptyAdd.dialogs.length === 0 && /只读/.test(emptyAdd.toast) && emptyAdd.schema === '99' &&
+  emptyBulk.dialogs.length === 0 && /只读/.test(emptyBulk.toast) && emptyBulk.schema === '99',
+  JSON.stringify({ emptyAdd, emptyBulk }));
+
 // ---------- V8: 版本历史记录 dialog shows entries even on file:// (falls back gracefully) ----------
 await ev(`localStorage.clear(); location.reload();`);
 await wait(600);

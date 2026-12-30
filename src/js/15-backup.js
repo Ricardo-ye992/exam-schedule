@@ -111,13 +111,14 @@
   }
 
   function applyImport(mode) {
+    if (!ensureWritable()) { pendingImport = null; if (backupDialog.open) backupDialog.close(); return; }
     const parsed = pendingImport;
     pendingImport = null;
     if (!parsed) return;
     let added = 0;
     let skipped = 0;
     if (mode === 'overwrite') {
-      state.exams = parsed.exams.slice();
+      replaceExams(parsed.exams.slice(), { persist: false });
       added = state.exams.length;
     } else {
       const existing = {};
@@ -142,7 +143,7 @@
   }
 
   exportBackupBtn.addEventListener('click', exportBackup);
-  importBackupBtn.addEventListener('click', function () { importBackupInput.click(); });
+  importBackupBtn.addEventListener('click', function () { if (!ensureWritable()) return; importBackupInput.click(); });
   importBackupInput.addEventListener('change', function () {
     const file = importBackupInput.files && importBackupInput.files[0];
     importBackupInput.value = '';

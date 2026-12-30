@@ -11,6 +11,42 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - (nothing yet)
 
+## [1.7.0] - 2026-12-30
+
+Fifth batch: read-only hardening, test coverage, maintainability cleanup and the announcement
+group spacing (F1–F6, U11).
+
+### Fixed
+
+- **F1 — read-only mode had 4+ silent write paths**: `saveExams()` now returns `false` when the
+  stored data comes from a newer schema; `ensureWritable()` guards the list actions (`set-status`,
+  `edit`, `delete`, empty-state `add` / `bulk-import`), the add / bulk buttons, backup import
+  (`importBackupBtn` + `applyImport`) and `setExamStatus` / `lockExam`. In read-only mode these
+  now show the read-only toast and never mutate the in-memory list or show a fake 「已删除 / 已保存」.
+- **F2 — dead code removed**: `normalizeTimeToken()` (unused since the OCR rewrite) and
+  `REMIND_24H_MS` (unused constant). Read-only regression assertions added to `cdp-test-v150`.
+- **F4 — long parsers split**: `parseIcsText()` → `unfoldIcsText()` + `collectVevents()` +
+  `icsBlockToExam()`; `parseExamOcrText()` → `ocrRowParts()` + `ocrFieldsFromText()`. Behaviour
+  unchanged (119 existing parser tests still pass); new sub-functions unit-tested.
+- **F6 — single list-replacement path**: 4 direct `state.exams = …` assignments (delete, backup
+  overwrite, init load, storage sync) now go through `replaceExams(next, {persist})`.
+
+### Added
+
+- **F3 — unit tests 91 → 127**: `tests/unit/ocr-csv.test.mjs` covers OCR extraction
+  (`extractDateInfo/TimesInfo/TypeInfo/TermInfo/LocationInfo`, `cleanCourseText`,
+  `parseExamOcrText/List`) and CSV/bulk parsing (`splitCsvLine`, `detectDelimiter`,
+  `parseBulkText`). New pure functions exposed through `window.__examSchedulePure`.
+- **U11 — announcement group spacing**: `.cl-group + .cl-group` gap 14px → **28px** (2×); three
+  category names/order/content, entry gap (6px), release gap (20px) and all other styles unchanged.
+
+### Changed
+
+- **F5 — docs numbers corrected**: README says 23 browser suites (~480 offline checks) + 127 unit
+  tests; ARCHITECTURE gains the full suite table.
+- Tests: 22 offline suites, 480 checks (+3: F1 read-only entries ×1, U11 spacing ×1, plus
+  placeholder/notes additions); 127 unit tests.
+
 ## [1.6.0] - 2026-12-30
 
 Fourth batch: placeholder clipping, the year-select range, and the UI polish list from the
@@ -308,7 +344,8 @@ First public release. Single-file, local-first exam timetable.
 - **Tests**: 18 browser suites (400+ assertions) driven over the Chrome
   DevTools Protocol plus a zero-dependency static lint.
 
-[Unreleased]: https://github.com/Ricardo-ye992/exam-schedule/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/Ricardo-ye992/exam-schedule/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.7.0
 [1.6.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.6.0
 [1.5.3]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.5.3
 [1.5.2]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.5.2

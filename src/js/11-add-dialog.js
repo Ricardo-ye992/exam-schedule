@@ -221,7 +221,7 @@
     if (examDialog.open) examDialog.close();
   });
 
-  openAddBtn.addEventListener('click', function () { if (isStorageReadOnly()) { showReadOnlyToast(); return; } openAddDialog(); });
+  openAddBtn.addEventListener('click', function () { if (!ensureWritable()) return; openAddDialog(); });
   cancelAddBtn.addEventListener('click', function () { closeAddDialog(); });
 
   examDialog.addEventListener('click', function (event) {

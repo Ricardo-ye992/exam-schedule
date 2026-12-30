@@ -4,7 +4,6 @@
   const REMIND_KEY = 'final-exam-schedule-remind';
   const REMINDED_KEY = 'final-exam-schedule-reminded';
   const REMIND_PREFS_KEY = 'final-exam-schedule-remind-prefs';
-  const REMIND_24H_MS = 24 * 60 * 60 * 1000;
   const REMIND_1H_MS = 60 * 60 * 1000;
   // Optional reminder tiers. '24h' and '1h' are always on (the historical behaviour); the
   // others can be switched on in the 日历与提醒 panel and are persisted in REMIND_PREFS_KEY.

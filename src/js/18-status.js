@@ -2,6 +2,7 @@
   let autoTimer = null;
 
   function lockExam(exam, notify) {
+    if (!ensureWritable()) return;
     exam.status = 'completed';
     exam.locked = true;
     exam.manual = false;
@@ -12,6 +13,7 @@
   }
 
   function setExamStatus(id, target) {
+    if (!ensureWritable()) return;
     const exam = state.exams.find(function (e) { return e.id === id; });
     if (!exam || (target !== 'completed' && target !== 'pending')) return;
     // Once the deadline is reached, the status is locked and every manual change is refused.

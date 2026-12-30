@@ -163,9 +163,13 @@
     }
     return { date: m[1] + '-' + m[2] + '-' + m[3], time: m[4] + ':' + m[5] };
   }
-  function parseIcsText(text) {
-    const unfolded = String(text || '').replace(/\r?\n[ \t]/g, '');
-    const lines = unfolded.split(/\r?\n/);
+  // Unfold RFC 5545 continuation lines (CRLF + one WSP) and split into lines.
+  function unfoldIcsText(text) {
+    return String(text || '').replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
+  }
+
+  // Collect the lines of every BEGIN:VEVENT … END:VEVENT block (outer blocks only).
+  function collectVevents(lines) {
     const rawEvents = [];
     let cur = null;
     lines.forEach(function (line) {
@@ -173,71 +177,82 @@
       if (/^END:VEVENT/i.test(line)) { if (cur) rawEvents.push(cur); cur = null; return; }
       if (cur) cur.push(line);
     });
+    return rawEvents;
+  }
+
+  // Turn one VEVENT block into an exam candidate. VALARM lines are skipped (their DESCRIPTION is
+  // "1 小时后考试：…" and must never override the event fields).
+  function icsBlockToExam(block) {
+    let summary = '';
+    let location = '';
+    let description = '';
+    let dtstart = '';
+    let dtend = '';
+    let inAlarm = false;
+    block.forEach(function (line) {
+      if (/^BEGIN:VALARM/i.test(line)) { inAlarm = true; return; }
+      if (/^END:VALARM/i.test(line)) { inAlarm = false; return; }
+      if (inAlarm) return;
+      const c = line.indexOf(':');
+      if (c === -1) return;
+      const left = line.slice(0, c);
+      const value = line.slice(c + 1);
+      const key = left.split(';')[0].toUpperCase();
+      if (key === 'SUMMARY') summary = icsUnescapeText(value);
+      else if (key === 'LOCATION') location = icsUnescapeText(value);
+      else if (key === 'DESCRIPTION') description = icsUnescapeText(value);
+      else if (key === 'DTSTART') dtstart = value;
+      else if (key === 'DTEND') dtend = value;
+    });
+    let type = '';
+    const tm = summary.match(/^\s*[【\[]\s*(半开卷|开卷|闭卷|汇报)\s*[】\]]/);
+    if (tm) { type = tm[1]; summary = summary.slice(tm[0].length).trim(); }
+    if (!type) {
+      const dm = description.match(/考试类型\s*[:：]\s*(半开卷|开卷|闭卷|汇报)/);
+      if (dm) type = dm[1];
+    }
+    if (!type) {
+      const ti = extractTypeInfo(summary);
+      if (ti) type = ti.type;
+    }
+    const course = summary.replace(/^(?:考试|课程)\s*[:：]\s*/, '').trim();
+    if (!location) {
+      const lm = description.match(/考试地点\s*[:：]\s*([^\n]+)/);
+      if (lm) location = lm[1].trim();
+    }
+    let term = '';
+    const termMatch = description.match(/学期\s*[:：]\s*([^\n]+)/);
+    if (termMatch) term = termMatch[1].trim();
+    let notes = '';
+    const noteMatch = description.match(/备注\s*[:：]\s*([^\n]+)/);
+    if (noteMatch) notes = noteMatch[1].trim();
+    else if (description && !/考试地点\s*[:：]|考试时间\s*[:：]|考试类型\s*[:：]/.test(description)) {
+      notes = description.replace(/\s+/g, ' ').trim().slice(0, 100);
+    }
+    const startD = parseIcsDateTime(dtstart);
+    const endD = dtend ? parseIcsDateTime(dtend) : null;
+    const endTime = endD && startD && endD.date === startD.date ? endD.time : '';
+    const cand = makeExamCandidate({
+      course: course,
+      date: startD ? startD.date : '',
+      start: startD ? startD.time : '',
+      end: endTime,
+      location: location,
+      type: type || '闭卷',
+      term: term,
+      notes: notes
+    });
+    return { course: course, cand: cand };
+  }
+
+  function parseIcsText(text) {
+    const rawEvents = collectVevents(unfoldIcsText(text));
     const items = [];
     const invalid = [];
     rawEvents.forEach(function (block, idx) {
-      let summary = '';
-      let location = '';
-      let description = '';
-      let dtstart = '';
-      let dtend = '';
-      let inAlarm = false;
-      block.forEach(function (line) {
-        // VALARM blocks carry their own DESCRIPTION ("1 小时后考试：…"); never let them override the event fields.
-        if (/^BEGIN:VALARM/i.test(line)) { inAlarm = true; return; }
-        if (/^END:VALARM/i.test(line)) { inAlarm = false; return; }
-        if (inAlarm) return;
-        const c = line.indexOf(':');
-        if (c === -1) return;
-        const left = line.slice(0, c);
-        const value = line.slice(c + 1);
-        const key = left.split(';')[0].toUpperCase();
-        if (key === 'SUMMARY') summary = icsUnescapeText(value);
-        else if (key === 'LOCATION') location = icsUnescapeText(value);
-        else if (key === 'DESCRIPTION') description = icsUnescapeText(value);
-        else if (key === 'DTSTART') dtstart = value;
-        else if (key === 'DTEND') dtend = value;
-      });
-      let type = '';
-      const tm = summary.match(/^\s*[【\[]\s*(半开卷|开卷|闭卷|汇报)\s*[】\]]/);
-      if (tm) { type = tm[1]; summary = summary.slice(tm[0].length).trim(); }
-      if (!type) {
-        const dm = description.match(/考试类型\s*[:：]\s*(半开卷|开卷|闭卷|汇报)/);
-        if (dm) type = dm[1];
-      }
-      if (!type) {
-        const ti = extractTypeInfo(summary);
-        if (ti) type = ti.type;
-      }
-      const course = summary.replace(/^(?:考试|课程)\s*[:：]\s*/, '').trim();
-      if (!location) {
-        const lm = description.match(/考试地点\s*[:：]\s*([^\n]+)/);
-        if (lm) location = lm[1].trim();
-      }
-      let term = '';
-      const termMatch = description.match(/学期\s*[:：]\s*([^\n]+)/);
-      if (termMatch) term = termMatch[1].trim();
-      let notes = '';
-      const noteMatch = description.match(/备注\s*[:：]\s*([^\n]+)/);
-      if (noteMatch) notes = noteMatch[1].trim();
-      else if (description && !/考试地点\s*[:：]|考试时间\s*[:：]|考试类型\s*[:：]/.test(description)) {
-        notes = description.replace(/\s+/g, ' ').trim().slice(0, 100);
-      }
-      const startD = parseIcsDateTime(dtstart);
-      const endD = dtend ? parseIcsDateTime(dtend) : null;
-      const endTime = endD && startD && endD.date === startD.date ? endD.time : '';
-      const cand = makeExamCandidate({
-        course: course,
-        date: startD ? startD.date : '',
-        start: startD ? startD.time : '',
-        end: endTime,
-        location: location,
-        type: type || '闭卷',
-        term: term,
-        notes: notes
-      });
-      if (cand.error) invalid.push({ label: 'VEVENT ' + (idx + 1) + (course ? '《' + course + '》' : ''), reason: cand.error });
-      else items.push(cand.exam);
+      const r = icsBlockToExam(block);
+      if (r.cand.error) invalid.push({ label: 'VEVENT ' + (idx + 1) + (r.course ? '《' + r.course + '》' : ''), reason: r.cand.error });
+      else items.push(r.cand.exam);
     });
     return { items: items, invalid: invalid };
   }
@@ -393,7 +408,7 @@
   // 批量导入 now lives inside the add sheet: the add sheet closes first (force = skip the draft
   // guard, the user picked another way in), then the bulk sheet opens on top of the list.
   openBulkBtn.addEventListener('click', function () {
-    if (isStorageReadOnly()) { showReadOnlyToast(); return; }
+    if (!ensureWritable()) return;
     if (examDialog.open) closeAddDialog(true);
     openBulkDialog('paste');
   });

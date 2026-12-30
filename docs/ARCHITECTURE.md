@@ -203,8 +203,22 @@ Keys keep the historical `final-exam-schedule-*` prefix so existing users do not
 ## Tests
 
 Pure helpers are unit-tested in Node (`npm run test:unit` → `node --test tests/unit/*.test.mjs`,
-~75 tests, no browser). `tests/run-unit.mjs` evaluates `src/js/*.js` against a small DOM stub and
+**127 tests**, no browser: `announcements` / `bulk` / `edge` / `feed` / `format` / `helpers` / `ics` /
+`ocr-csv` / `reminders`). `tests/run-unit.mjs` evaluates `src/js/*.js` against a small DOM stub and
 reads `window.__examSchedulePure` (installed by `src/js/22-test-hooks.js`).
+
+### Browser suites (23)
+
+| Suite | Covers |
+| --- | --- |
+| `cdp-test.mjs` | Baseline: cards, search, filters, stats, title countdown |
+| `cdp-test-phase1/2/3/4.mjs` | Add/edit/bulk/ICS/backup/print, term + notes, layout at 320–1440, naming |
+| `cdp-test-edit.mjs`, `cdp-test-datefield.mjs`, `cdp-test-segment.mjs` | Form editing, date field, segmented controls |
+| `cdp-test-filterpanel.mjs`, `cdp-test-status.mjs`, `cdp-test-statusfilter.mjs`, `cdp-test-term-select.mjs` | Filter sheet, status rules, term select (category order U3), placeholder fit (U2/U6) |
+| `cdp-test-calendar-bars.mjs`, `cdp-test-visual.mjs`, `cdp-test-theme.mjs`, `cdp-test-ia.mjs` | Calendar bars, screenshots, light/dark theming, IA (footer groups) |
+| `cdp-test-v2.mjs`, `cdp-test-v110.mjs`, `cdp-test-v140.mjs`, `cdp-test-v150.mjs` | Version-specific behaviour: v2 → v1.6.0 (announcements, feed, read-only, update dialog) |
+| `cdp-test-sw-update.mjs`, `cdp-test-axe.mjs` | Service-worker update flow over local http; axe-core accessibility gate |
+| `cdp-test-ocr.mjs` | OCR import (needs network: jsDelivr + model) |
 
 `tests/cdp-test-*.mjs` are standalone scripts: each connects to a Chromium DevTools endpoint
 (provided by `tests/harness.mjs`), drives the real page and prints `PASS/FAIL` lines plus a

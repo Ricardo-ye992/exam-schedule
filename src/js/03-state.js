@@ -96,20 +96,32 @@
 
   function isStorageReadOnly() { return storageReadOnly === true; }
 
+  // Single write guard for every entry point that mutates the exam list: returns false (and
+  // explains why) when the stored data comes from a newer release, so a click can never make
+  // the list look edited while the write is silently refused.
+  function ensureWritable() {
+    if (!isStorageReadOnly()) return true;
+    if (typeof showReadOnlyToast === 'function') showReadOnlyToast();
+    return false;
+  }
+
   function markSchemaCurrent() {
     if (storageReadOnly) return;
     try { window.localStorage.setItem(SCHEMA_KEY, String(SCHEMA_VERSION)); } catch (err) { /* storage unavailable */ }
   }
 
+  // Returns true when the list was persisted. In read-only mode it refuses and returns false
+  // (never overwrite data written by a newer release) so callers can tell "not saved".
   function saveExams() {
+    if (storageReadOnly) return false;
     try {
       const payload = state.exams.map(function (exam) {
         return Object.assign({ locked: false }, exam);
       });
-      if (storageReadOnly) return; // never overwrite data written by a newer release
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
       markSchemaCurrent();
       storageWarned = false;
+      return true;
     } catch (err) { /* storage unavailable: keep working in memory */
       // A full quota or a private window would otherwise drop every edit silently on refresh.
       // Deferred so it lands *after* the caller's "saved" toast (which would otherwise hide it).
@@ -119,6 +131,7 @@
           showToast('未能写入本机存储，数据可能不会保留；请用「导出备份」保存一份', { duration: 6000 });
         }, 0);
       }
+      return false;
     }
   }
   let storageWarned = false;
@@ -129,5 +142,15 @@
     sortExams();
     syncAutoCompletion(false);
     saveExams();
+  }
+
+  // F6: single place that replaces the whole exam list with a new array (delete, backup overwrite,
+  // storage load/sync). Keeps the ordering + auto-completion + persistence sequence identical to
+  // the callers it replaced; `persist` defaults to true, pass false for the load/sync paths.
+  function replaceExams(next, options) {
+    state.exams = Array.isArray(next) ? next : [];
+    const persist = !options || options.persist !== false;
+    if (persist) persistExams();
+    return state.exams;
   }
 

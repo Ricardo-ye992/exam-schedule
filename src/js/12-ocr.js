@@ -166,10 +166,6 @@
     }
     return { all: all, start: all.length ? all[0].start : '', end: all.length && all[0].end ? all[0].end : '', match: all.length ? all[0].match : '' };
   }
-  function normalizeTimeToken(value) {
-    const m = String(value || '').trim().match(/^([01]?\d|2[0-3])\s*[:：]\s*([0-5]\d)$/);
-    return m ? pad2(+m[1]) + ':' + m[2] : '';
-  }
   function extractTypeInfo(text) {
     const s = String(text || '');
     let m;
@@ -269,22 +265,24 @@
       multi: false
     };
   }
-  function parseExamOcrText(text) {
+  // Row-style OCR output (a table line that holds the date, no course labels): try to read a
+  // single exam from that row. Returns a partial result or null when the text is not row-style.
+  function ocrRowParts(text) {
     const t = normalizeOcrText(text);
+    if (/(?:课程名称|考试课程|考试科目|课程|科目)\s*[:：]/.test(t)) return null;
     const lines = t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
-    const labeledCourse = /(?:课程名称|考试课程|考试科目|课程|科目)\s*[:：]/.test(t);
+    const rowLine = lines.find(function (l) {
+      return !!extractDateInfo(l) && !/^(?:课程名称|考试课程|考试科目|课程)\s+(?:考试时间|考试日期|时间)/.test(l);
+    });
+    if (!rowLine) return null;
+    const parts = flexibleParts(rowLine);
+    if (!parts.date && !parts.course) return null;
+    return ocrResultFromParts(parts);
+  }
 
-    // Row-style OCR output (tables without colons): parse the line that holds the date.
-    if (!labeledCourse) {
-      const rowLine = lines.find(function (l) {
-        return !!extractDateInfo(l) && !/^(?:课程名称|考试课程|考试科目|课程)\s+(?:考试时间|考试日期|时间)/.test(l);
-      });
-      if (rowLine) {
-        const parts = flexibleParts(rowLine);
-        if (parts.date || parts.course) return ocrResultFromParts(parts);
-      }
-    }
-
+  // Field extraction from a free-form notice (dates, times, type, location, term, course).
+  function ocrFieldsFromText(text) {
+    const t = normalizeOcrText(text);
     const result = { course: '', date: '', start: '', end: '', location: '', type: '闭卷', term: '', notes: '', inferred: [], multi: false };
     const dateInfo = extractDateInfo(t);
     if (dateInfo) {
@@ -337,6 +335,12 @@
     result.course = cleanCourseText(course, extras);
     if (!result.course) result.inferred.push('course');
     return result;
+  }
+
+  function parseExamOcrText(text) {
+    const row = ocrRowParts(text);
+    if (row) return row;
+    return ocrFieldsFromText(text);
   }
   function splitOcrBlocks(t) {
     const lines = t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
