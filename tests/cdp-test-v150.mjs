@@ -95,6 +95,13 @@ check('F1: read-only mode also refuses the empty-state 添加第一场考试 / �
   emptyBulk.dialogs.length === 0 && /只读/.test(emptyBulk.toast) && emptyBulk.schema === '99',
   JSON.stringify({ emptyAdd, emptyBulk }));
 
+// ---------- U12: read-only mode never auto-shows 本次更新 and never writes seen ----------
+await ev(`localStorage.setItem('final-exam-schedule-schema', '99'); localStorage.setItem('final-exam-schedule-seen-version', '1.0.0'); localStorage.setItem('final-exam-schedule-v2', JSON.stringify([{ id: 'new-2', course: '只读课程', datetime: '2027-05-01T09:00', endTime: '11:00', location: 'C303', type: '闭卷', status: 'pending', locked: false }])); location.reload();`);
+await wait(900);
+let roU12 = await ev(`({ open: document.querySelector('#changelogDialog').open, seen: localStorage.getItem('final-exam-schedule-seen-version'), bannerHidden: document.querySelector('#readOnlyBanner').hidden })`);
+check('U12: in read-only mode 本次更新 is not auto-shown and the seen key is untouched',
+  !roU12.open && roU12.seen === '1.0.0' && !roU12.bannerHidden, JSON.stringify(roU12));
+
 // ---------- V8: 版本历史记录 dialog shows entries even on file:// (falls back gracefully) ----------
 await ev(`localStorage.clear(); location.reload();`);
 await wait(600);

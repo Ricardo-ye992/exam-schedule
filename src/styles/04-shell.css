@@ -136,6 +136,34 @@
   appearance: none;
 }
 .search-input::placeholder { color: var(--placeholder); opacity: 1; }
+/* G4: the "/" shortcut hint is a small kbd badge beside the icon, shown only on desktop-like
+   pointers while the field is hovered/focused and empty (the placeholder stays uncluttered).
+   The same hint is already available to screen readers via #searchHint (aria-describedby). */
+.search-kbd {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  display: none;
+  padding: 1px 6px;
+  border: 0.5px solid var(--card-border);
+  border-radius: 6px;
+  background: var(--bg-cell);
+  color: var(--label-2);
+  font-family: var(--font);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  transform: translateY(-50%);
+  opacity: 0;
+  transition: opacity var(--dur-fast) ease-out;
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 700px) {
+  .search-kbd { display: inline-block; }
+  .search-box:hover .search-kbd,
+  .search-box:focus-within .search-kbd { opacity: 1; }
+  .search-input:not(:placeholder-shown) ~ .search-kbd { opacity: 0; }
+}
+
 /* The placeholder text is chosen per viewport width in JS (syncSearchPlaceholder): the
    full hint is too wide for the input at any width and text-overflow does not apply to
    placeholders. Font size stays 16px on purpose (smaller inputs trigger iOS zoom). */

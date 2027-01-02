@@ -57,8 +57,35 @@ try {
   await wait(2200);
   await ev(`navigator.serviceWorker.ready.then(() => true)`);
   await wait(500);
+  // ---- U12: 本次更新 dialog — shown once when the stored seen version is older than this build ----
+  await send('Page.reload', {});
+  await wait(1500);
+  // simulate "user had an older version open before this build": seen = a version that is not APP_VERSION
+  await ev(`localStorage.setItem('final-exam-schedule-seen-version', '1.0.0')`);
   await send('Page.reload', {});
   await wait(1700);
+  let u12 = await ev(`({ open: document.querySelector('#changelogDialog').open, title: document.querySelector('#changelogTitle').textContent, ok: !!document.querySelector('#thisUpdateOkBtn'), all: !!document.querySelector('#thisUpdateAllBtn'), actionsHidden: document.querySelector('#thisUpdateActions').hidden, releases: document.querySelectorAll('#changelogBody .changelog-release').length, entries: document.querySelectorAll('#changelogBody .cl-entry').length, seen: localStorage.getItem('final-exam-schedule-seen-version') })`);
+  check('U12: first open after an update auto-shows the 本次更新 dialog with only the current release',
+    u12.open && u12.title === '本次更新' && u12.ok && u12.all && u12.actionsHidden === false && u12.releases === 1 && u12.entries >= 1 && u12.seen === appVersion,
+    JSON.stringify(u12));
+  await ev(`document.querySelector('#thisUpdateOkBtn').click()`);
+  await wait(300);
+  let u12close = await ev(`({ open: document.querySelector('#changelogDialog').open })`);
+  await send('Page.reload', {});
+  await wait(1600);
+  let u12again = await ev(`({ open: document.querySelector('#changelogDialog').open, seen: localStorage.getItem('final-exam-schedule-seen-version') })`);
+  check('U12: closing 本次更新 and reloading does not show it again (one per version)',
+    !u12close.open && !u12again.open && u12again.seen === appVersion, JSON.stringify({ close: u12close, again: u12again }));
+  // 「查看全部版本」 switches the same dialog to the full history
+  await ev(`localStorage.setItem('final-exam-schedule-seen-version', '1.0.0'); location.reload()`);
+  await wait(1700);
+  await ev(`document.querySelector('#thisUpdateAllBtn').click()`);
+  await wait(350);
+  let u12all = await ev(`({ open: document.querySelector('#changelogDialog').open, title: document.querySelector('#changelogTitle').textContent, actionsHidden: document.querySelector('#thisUpdateActions').hidden, releases: document.querySelectorAll('#changelogBody .changelog-release').length })`);
+  check('U12: 查看全部版本 switches the dialog to the full 版本历史记录 (all releases, actions hidden)',
+    u12all.open && u12all.title === '版本历史记录' && u12all.actionsHidden === true && u12all.releases >= 2, JSON.stringify(u12all));
+  await ev(`document.querySelector('#closeChangelogBtn').click()`);
+  await wait(250);
 
   let s = await ev(`({ ver: document.querySelector('#appVersion').textContent, toast: document.querySelector('#toastText').textContent, dotHidden: document.querySelector('#updateDot').hidden })`);
   check('V5 baseline: version chip shows APP_VERSION, no dot, no update toast',

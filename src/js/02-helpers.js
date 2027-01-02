@@ -101,3 +101,18 @@
     return 'exam-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
   }
 
+  /* ---------------- Local storage (G1) ---------------- */
+  // Thin wrapper around localStorage: every read/write goes through try/catch so a private
+  // window / full quota never throws. `get` returns null on failure, set/remove return boolean.
+  // Keys keep their existing names (final-exam-schedule-*).
+  const storage = {
+    get: function (key) {
+      try { return window.localStorage.getItem(key); } catch (err) { return null; }
+    },
+    set: function (key, value) {
+      try { window.localStorage.setItem(key, value); return true; } catch (err) { return false; }
+    },
+    remove: function (key) {
+      try { window.localStorage.removeItem(key); return true; } catch (err) { return false; }
+    }
+  };

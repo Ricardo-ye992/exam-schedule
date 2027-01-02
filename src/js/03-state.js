@@ -27,7 +27,7 @@
 
   function loadLegacyExtras() {
     try {
-      const raw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+      const raw = storage.get(LEGACY_STORAGE_KEY);
       if (raw === null) return [];
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) return [];
@@ -51,12 +51,10 @@
   let storageReadOnly = false;
 
   function readStoredSchema() {
-    try {
-      const raw = window.localStorage.getItem(SCHEMA_KEY);
-      if (raw === null || raw === '') return null;
-      const n = Number(raw);
-      return isFinite(n) && n >= 1 ? Math.floor(n) : null;
-    } catch (err) { return null; }
+    const raw = storage.get(SCHEMA_KEY);
+    if (raw === null || raw === '') return null;
+    const n = Number(raw);
+    return isFinite(n) && n >= 1 ? Math.floor(n) : null;
   }
 
   function migrateSchema(fromVersion) {
@@ -72,7 +70,7 @@
       // Data from a newer release: load it (best effort) but refuse to write anything.
       storageReadOnly = true;
       try {
-        const raw = window.localStorage.getItem(STORAGE_KEY);
+        const raw = storage.get(STORAGE_KEY);
         const parsed = raw === null ? null : JSON.parse(raw);
         if (Array.isArray(parsed)) return parsed.map(normalizeExam).filter(Boolean);
       } catch (err) { /* keep an empty read-only list */ }
@@ -80,7 +78,7 @@
     }
     if (stored !== null && stored < SCHEMA_VERSION) migrateSchema(stored);
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
+      const raw = storage.get(STORAGE_KEY);
       if (raw !== null) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
@@ -107,32 +105,34 @@
 
   function markSchemaCurrent() {
     if (storageReadOnly) return;
-    try { window.localStorage.setItem(SCHEMA_KEY, String(SCHEMA_VERSION)); } catch (err) { /* storage unavailable */ }
+    storage.set(SCHEMA_KEY, String(SCHEMA_VERSION));
   }
 
   // Returns true when the list was persisted. In read-only mode it refuses and returns false
   // (never overwrite data written by a newer release) so callers can tell "not saved".
+  function warnStorageFailure() {
+    // A full quota or a private window would otherwise drop every edit silently on refresh.
+    // Deferred so it lands *after* the caller's "saved" toast (which would otherwise hide it).
+    if (storageWarned) return;
+    storageWarned = true;
+    window.setTimeout(function () {
+      showToast('未能写入本机存储，数据可能不会保留；请用「导出备份」保存一份', { duration: 6000 });
+    }, 0);
+  }
+
   function saveExams() {
     if (storageReadOnly) return false;
+    let payload;
     try {
-      const payload = state.exams.map(function (exam) {
+      payload = state.exams.map(function (exam) {
         return Object.assign({ locked: false }, exam);
       });
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-      markSchemaCurrent();
-      storageWarned = false;
-      return true;
-    } catch (err) { /* storage unavailable: keep working in memory */
-      // A full quota or a private window would otherwise drop every edit silently on refresh.
-      // Deferred so it lands *after* the caller's "saved" toast (which would otherwise hide it).
-      if (!storageWarned) {
-        storageWarned = true;
-        window.setTimeout(function () {
-          showToast('未能写入本机存储，数据可能不会保留；请用「导出备份」保存一份', { duration: 6000 });
-        }, 0);
-      }
-      return false;
-    }
+    } catch (err) { return false; }
+    // G1: storage.set() swallows the exception and reports false — same warning path as before.
+    if (!storage.set(STORAGE_KEY, JSON.stringify(payload))) { warnStorageFailure(); return false; }
+    markSchemaCurrent();
+    storageWarned = false;
+    return true;
   }
   let storageWarned = false;
 

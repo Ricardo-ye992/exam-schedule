@@ -77,13 +77,24 @@
     return { group: m[1], scope: m[2], text: m[3].trim() };
   }
 
-  function renderChangelog() {
+  // U12: the same dialog has two modes — 'history' (all releases, opened from the version chip)
+  // and 'thisUpdate' (only the current version, auto-shown once after an update). Both reuse the
+  // same entry parsing / grouping / ordering so wording and layout never diverge.
+  function renderChangelog(mode) {
     if (!changelogBody) return;
+    const thisUpdate = mode === 'thisUpdate';
     const info = versionInfo;
-    const releases = info && Array.isArray(info.releases) && info.releases.length ? info.releases : null;
+    let releases = info && Array.isArray(info.releases) && info.releases.length ? info.releases : null;
     if (!releases) {
       changelogBody.innerHTML = '<p class="changelog-empty">没有可显示的更新记录。</p>';
       return;
+    }
+    if (thisUpdate) {
+      releases = releases.filter(function (r) { return r.version === APP_VERSION; });
+      if (!releases.length) {
+        changelogBody.innerHTML = '<p class="changelog-empty">这一版没有单独写更新说明。</p>';
+        return;
+      }
     }
     const html = releases.map(function (r) {
       const isCurrent = r.version === APP_VERSION;
@@ -114,18 +125,86 @@
         body +
       '</section>';
     }).join('');
-    changelogBody.innerHTML = html +
-      '<p class="changelog-more">想看逐条的技术改动记录，可前往仓库的 CHANGELOG.md。</p>';
+    changelogBody.innerHTML = html + (thisUpdate ? '' :
+      '<p class="changelog-more">想看逐条的技术改动记录，可前往仓库的 CHANGELOG.md。</p>');
+  }
+
+  // U12 — 「本次更新」: shown once per app version, right after a new build is opened for the
+  // first time. `seen` is written the moment the dialog is shown so a refresh/closing never
+  // repeats it; read-only mode (V6) never writes local keys, so it does not auto-show.
+  function isThisUpdateSeen() { return storage.get(SEEN_VERSION_KEY) === APP_VERSION; }
+  function markThisUpdateSeen() { storage.set(SEEN_VERSION_KEY, APP_VERSION); }
+  // First launch (no seen key at all) is NOT an update: record the current version silently and
+  // never auto-show. Only a *different* recorded version means "you just updated".
+  function isFirstLaunch() { return storage.get(SEEN_VERSION_KEY) === null; }
+  // Whether the dialog is currently open in 本次更新 mode (so the history open path can reset).
+  let changelogMode = 'history';
+  function setChangelogMode(mode) {
+    changelogMode = mode === 'thisUpdate' ? 'thisUpdate' : 'history';
+    const title = $('#changelogTitle');
+    if (title) title.textContent = changelogMode === 'thisUpdate' ? '本次更新' : '版本历史记录';
+    if (changelogDialog) changelogDialog.classList.toggle('changelog-dialog--this-update', changelogMode === 'thisUpdate');
+    const actions = $('#thisUpdateActions');
+    if (actions) actions.hidden = changelogMode !== 'thisUpdate';
   }
 
   function openChangelog() {
-    renderChangelog();
+    setChangelogMode('history');
+    renderChangelog('history');
     if (!changelogDialog.open) changelogDialog.showModal();
     syncModalClass();
     window.requestAnimationFrame(function () { if (changelogBody) changelogBody.focus(); });
     // Refresh in the background for the next open (and to clear the update dot if caught up).
     loadVersionInfo().then(function (info) {
-      if (info) { renderChangelog(); checkPublishedVersion(); }
+      if (info) { renderChangelog(changelogMode); checkPublishedVersion(); }
+    });
+  }
+
+  // U12: auto-show the 「本次更新」 dialog once for the current version. Skipped when: read-only
+  // (V6, must not write local keys), no current-version entry in version.json, already seen, a
+  // dialog/OCR is busy, the tab is hidden, or another tab already showed it (race guard below).
+  let thisUpdateShowing = false;
+  function maybeShowThisUpdate() {
+    if (thisUpdateShowing) return false;
+    if (isStorageReadOnly()) return false;
+    if (isFirstLaunch()) { markThisUpdateSeen(); return false; }
+    if (isThisUpdateSeen()) return false;
+    if (typeof userBusy === 'function' && userBusy()) return false;
+    if (document.hidden) return false;
+    const info = versionInfo;
+    const rel = info && Array.isArray(info.releases) ? info.releases.filter(function (r) { return r.version === APP_VERSION; })[0] : null;
+    if (!rel || !Array.isArray(rel.entries) || !rel.entries.length) return false;
+    thisUpdateShowing = true;
+    markThisUpdateSeen();          // write before showing: closing/refreshing never repeats it
+    setChangelogMode('thisUpdate');
+    renderChangelog('thisUpdate');
+    if (changelogDialog && !changelogDialog.open) changelogDialog.showModal();
+    syncModalClass();
+    window.requestAnimationFrame(function () {
+      const okBtn = $('#thisUpdateOkBtn');
+      if (okBtn) okBtn.focus(); else if (changelogBody) changelogBody.focus();
+    });
+    return true;
+  }
+
+  // 「知道了」 closes the 本次更新 dialog; 「查看全部版本」 switches to the full history.
+  if (typeof document !== 'undefined') {
+    document.addEventListener('click', function (event) {
+      const t = event.target && event.target.closest ? event.target.closest('#thisUpdateOkBtn, #thisUpdateAllBtn') : null;
+      if (!t) return;
+      if (t.id === 'thisUpdateAllBtn') {
+        setChangelogMode('history');
+        renderChangelog('history');
+        if (changelogDialog && changelogDialog.open) {
+          const closeBtn = $('#closeChangelogBtn');
+          if (closeBtn) closeBtn.focus();
+        } else if (changelogDialog) {
+          changelogDialog.showModal();
+          syncModalClass();
+        }
+      } else if (changelogDialog && changelogDialog.open) {
+        changelogDialog.close();
+      }
     });
   }
 
@@ -136,7 +215,12 @@
     changelogDialog.addEventListener('close', function () { syncModalClass(); });
   }
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) checkPublishedVersion();
+    if (!document.hidden) { checkPublishedVersion(); maybeShowThisUpdate(); }
   });
-  loadVersionInfo().then(function () { checkPublishedVersion(); });
+  loadVersionInfo().then(function () {
+    checkPublishedVersion();
+    // defer one tick so init()/renderAll() have settled and the dialog does not fight first paint
+    window.setTimeout(maybeShowThisUpdate, 0);
+  });
   window.__examScheduleCheckVersion = checkPublishedVersion;
+  window.__examScheduleShowThisUpdate = maybeShowThisUpdate;  // test hook (and retry after busy)

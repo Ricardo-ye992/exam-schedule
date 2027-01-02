@@ -132,7 +132,7 @@
   printBtn.addEventListener('click', function () { window.print(); });
 
   function readRemindPref() {
-    try { return window.localStorage.getItem(REMIND_KEY) === 'on' ? 'on' : 'off'; } catch (err) { return 'off'; }
+    return storage.get(REMIND_KEY) === 'on' ? 'on' : 'off';
   }
   function defaultRemindTiers() {
     const out = {};
@@ -151,23 +151,23 @@
   }
   function readRemindTiers() {
     try {
-      const raw = window.localStorage.getItem(REMIND_PREFS_KEY);
+      const raw = storage.get(REMIND_PREFS_KEY);
       if (!raw) return defaultRemindTiers();
       return normalizeRemindTiers(JSON.parse(raw));
     } catch (err) { return defaultRemindTiers(); /* ignore corrupt prefs */ }
   }
   function writeRemindTiers() {
-    try { window.localStorage.setItem(REMIND_PREFS_KEY, JSON.stringify(remindTiers)); } catch (err) { /* storage unavailable */ }
+    storage.set(REMIND_PREFS_KEY, JSON.stringify(remindTiers));
   }
   function activeRemindTiers() {
     return REMIND_TIERS.filter(function (t) { return remindTiers[t.key]; });
   }
   function writeRemindPref(value) {
-    try { window.localStorage.setItem(REMIND_KEY, value); } catch (err) { /* storage unavailable */ }
+    storage.set(REMIND_KEY, value);
   }
   function loadReminded() {
     try {
-      const raw = window.localStorage.getItem(REMINDED_KEY);
+      const raw = storage.get(REMINDED_KEY);
       const data = raw ? JSON.parse(raw) : {};
       return data && typeof data === 'object' ? data : {};
     } catch (err) { return {}; }
@@ -182,7 +182,7 @@
       });
     });
     remindedMap = valid;
-    try { window.localStorage.setItem(REMINDED_KEY, JSON.stringify(remindedMap)); } catch (err) { /* storage unavailable */ }
+    storage.set(REMINDED_KEY, JSON.stringify(remindedMap));
   }
   function reminderLevel(exam, now) {
     if (exam.status === 'completed' || exam.locked) return '';

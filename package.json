@@ -1,6 +1,6 @@
 {
   "name": "exam-schedule",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "考试时间表 考试安排：大学生期末考试日程管理与提醒（单文件、本地优先）。A local-first, single-file exam timetable for students — timeline, filters, reminders, on-device OCR. No backend.",
   "private": true,
   "type": "module",

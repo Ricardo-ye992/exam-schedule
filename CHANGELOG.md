@@ -11,6 +11,41 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - (nothing yet)
 
+## [1.8.0] - 2027-01-02
+
+Sixth batch: storage wrapper, render benchmark, test-stability helpers, shortcut hint, module map
+and the 「本次更新」 dialog (G1–G5, U12).
+
+### Added
+
+- **U12 — 「本次更新」 dialog**: a new build opened for the first time auto-shows the current
+  release's entries once (reusing `#changelogDialog` in `thisUpdate` mode: title 「本次更新」,
+  only the `APP_VERSION` release, 「知道了」 + 「查看全部版本」). Seen state is
+  `final-exam-schedule-seen-version` (written when shown, never on close); first launch records
+  the version without showing; read-only mode (V6) neither shows nor writes; hidden tab defers
+  to `visibilitychange`; busy (dialog/OCR) skips until idle; `file://`/offline/unknown version
+  stay silent. 「查看全部版本」 switches the same dialog to the full 版本历史记录.
+- **G4 — search shortcut badge**: a small `kbd` 「/」 appears beside the search icon on desktop
+  pointers (hover/focus, empty field); the same hint stays in `#searchHint` (aria-describedby).
+- **G5 — module → test suite map** in `docs/ARCHITECTURE.md` (24 `src/js` files → suites + unit
+  files).
+- **G2 — render benchmark**: `scripts/bench-render.mjs` (100 exams, input→layout) — measured
+  **median 0.6–1.5 ms / p90 1.5–1.8 ms**, far under the 50 ms target, so the planned signature
+  cache for `renderAll()` was **not** added (no measurable win at this scale; recorded here).
+
+### Changed
+
+- **G1 — storage wrapper**: `storage.get/set/remove` (`02-helpers.js`) replaces all 13 direct
+  `localStorage` calls in `03-state`, `17-ics-reminders`, `20-appearance`; a failed write still
+  shows the storage warning (via `storage.set()` returning false).
+- **G3 — run-all**: a suite with no `SUMMARY` (timeout/crash) is retried once; the slowest 3
+  suites are printed.
+
+### Tests
+
+- 22 offline suites, 484 checks (+4: U12 ×3 in `cdp-test-v140`, read-only U12 in
+  `cdp-test-v150`); 127 unit tests; lint PASS.
+
 ## [1.7.0] - 2026-12-30
 
 Fifth batch: read-only hardening, test coverage, maintainability cleanup and the announcement
@@ -344,7 +379,8 @@ First public release. Single-file, local-first exam timetable.
 - **Tests**: 18 browser suites (400+ assertions) driven over the Chrome
   DevTools Protocol plus a zero-dependency static lint.
 
-[Unreleased]: https://github.com/Ricardo-ye992/exam-schedule/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/Ricardo-ye992/exam-schedule/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.8.0
 [1.7.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.7.0
 [1.6.0]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.6.0
 [1.5.3]: https://github.com/Ricardo-ye992/exam-schedule/releases/tag/v1.5.3

@@ -28,7 +28,7 @@
   themeToggle.addEventListener('click', function () {
     const next = THEME_COPY[themePref].next;
     applyThemePref(next);
-    try { window.localStorage.setItem(THEME_KEY, next); } catch (err) { /* storage unavailable */ }
+    storage.set(THEME_KEY, next);
   });
 
   if (typeof darkMedia.addEventListener === 'function') {

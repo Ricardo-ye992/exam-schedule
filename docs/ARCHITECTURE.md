@@ -225,6 +225,39 @@ reads `window.__examSchedulePure` (installed by `src/js/22-test-hooks.js`).
 `SUMMARY: n/m passed` line. `tests/run-all.mjs` runs them all; `npm run lint` runs the static
 checks. See `CONTRIBUTING.md`.
 
+### Module → test suite map (G5)
+
+Every `src/js/*.js` module maps to the suites that would catch a regression in it (plus the unit
+tests where the module has pure helpers). Use this when changing a module — run the listed suites
+first, then the full `npm test`.
+
+| Module (`src/js/`) | Browser suites that cover it | Unit tests (`tests/unit/`) |
+| --- | --- | --- |
+| `01-constants.js` | all (shared constants), `cdp-test-v2`, `cdp-test-v150` (version/keys) | `helpers`, `format` |
+| `02-helpers.js` | `cdp-test`, `cdp-test-edit`, `cdp-test-v110` (storage / dedupe helpers) | `helpers`, `edge` |
+| `03-state.js` | `cdp-test`, `cdp-test-phase2/3/4`, `cdp-test-v150` (read-only), `cdp-test-v140` (version) | `helpers`, `edge` |
+| `04-format.js` | `cdp-test`, `cdp-test-phase3/4`, `cdp-test-calendar-bars` | `format` |
+| `05-query.js` | `cdp-test`, `cdp-test-filterpanel`, `cdp-test-statusfilter` | `helpers` |
+| `06-templates.js` | `cdp-test`, `cdp-test-edit`, `cdp-test-status` | `helpers` |
+| `07-render.js` | `cdp-test`, `cdp-test-phase3/4`, `cdp-test-calendar-bars`, `cdp-test-visual` | `format`, `helpers` |
+| `08-search-filter.js` | `cdp-test`, `cdp-test-filterpanel`, `cdp-test-edit`, `cdp-test-ia` | `helpers` |
+| `09-calendar-nav.js` | `cdp-test-calendar-bars`, `cdp-test-phase4` | `format` |
+| `10-list-actions.js` | `cdp-test`, `cdp-test-edit`, `cdp-test-status`, `cdp-test-v150` (read-only guards) | `helpers` |
+| `11-add-dialog.js` | `cdp-test-edit`, `cdp-test-phase3/4`, `cdp-test-term-select`, `cdp-test-ia` | `helpers`, `format` |
+| `12-ocr.js` | `cdp-test-ocr` (network), `cdp-test-v2`, `cdp-test-v150` (read-only) | `ocr-csv` |
+| `13-datefield.js` | `cdp-test-datefield`, `cdp-test-edit`, `cdp-test-phase3` | `format`, `edge` |
+| `14-delete-confirm.js` | `cdp-test`, `cdp-test-phase4` | `helpers` |
+| `15-backup.js` | `cdp-test-v2`, `cdp-test-v110`, `cdp-test-v150` (read-only), `cdp-test-phase2` | `bulk`, `edge` |
+| `16-bulk-import.js` | `cdp-test-phase2`, `cdp-test-ia`, `cdp-test-term-select`, `cdp-test-v150` | `bulk`, `ocr-csv` |
+| `17-ics-reminders.js` | `cdp-test-phase2`, `cdp-test-v110` (toast/sync), `cdp-test-v150` | `ics`, `reminders` |
+| `18-status.js` | `cdp-test-status`, `cdp-test-statusfilter`, `cdp-test-phase3`, `cdp-test-v150` (read-only) | `helpers` |
+| `19-toast.js` | `cdp-test`, `cdp-test-v110` (storage toast), `cdp-test-v140` (update toast) | `helpers` |
+| `20-appearance.js` | `cdp-test-theme`, `cdp-test-visual`, `cdp-test-phase4` | `helpers` |
+| `21-init.js` | `cdp-test`, `cdp-test-sw-update`, `cdp-test-v140` (update offer), `cdp-test-v150` | `helpers` |
+| `22-test-hooks.js` | `cdp-test-v150` (pure hooks used by `run-unit`) | all unit files (via `run-unit`) |
+| `23-changelog.js` | `cdp-test-v140` (版本历史记录), `cdp-test-v150` (file:// fallback), `cdp-test-v2` | `announcements` |
+| `24-feed.js` | `cdp-test-v150` (日历订阅 dialog) | `feed` |
+
 Every suite freezes the page clock at **2026-12-26 10:00** (a `Date` shim injected with
 `Page.addScriptToEvaluateOnNewDocument`); Node-side expectations use `TEST_NOW` / `testDateKey()`
 from `tests/harness.mjs` so suites never depend on the wall clock. `tests/cdp-test-v110.mjs`
